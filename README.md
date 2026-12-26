@@ -5,6 +5,8 @@ save the results as new tables or CSV files.
 
 **Open it:** https://csv-sql-tables.vercel.app
 
+New here? Read [Getting started](docs/getting-started.md).
+
 **Nothing leaves the device.** There is no server and no analytics. The page's Content Security Policy
 (`connect-src 'self'`) makes the browser refuse requests to any other site.
 
@@ -25,6 +27,8 @@ save the results as new tables or CSV files.
 - **Workspace:** query tabs, queries you save by name (**Examples** menu), history and options are kept on the device. File contents are not.
 - **Offline:** after the first visit the app works without a network, and it can be installed.
 - **Keyboard:** `F5` or `Ctrl+Enter` runs the query or the selection, `Ctrl+K` opens the command palette, `F1` lists every key.
+- **Header and settings** as in the owner's other apps: the ⋯ More actions menu, and Display settings behind the gear with themes,
+  density, text and button sizes. The version in the status bar opens the changelog (`src/updates.txt`).
 
 **Try it with sample data** loads five small files about Boston, and the **Examples** menu opens queries over them: joins,
 window functions, a running total, `STRING_AGG`, date math and `EXCEPT`. The files hold public facts and no patient data:
@@ -59,7 +63,7 @@ These are not errors, so check them when results must match a server. Help in th
 
 ## Development
 
-Requires Node.js 22.
+Requires Node.js 22. On a new Windows PC, `scripts/setup-windows.ps1` installs Git, Node.js and the packages.
 
 ```bash
 npm ci

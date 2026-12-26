@@ -34,6 +34,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS))
       for (const [button, close] of [
         ["Display settings", "Escape"],
         ["Help", "Escape"],
+        ["Changelog", "Escape"],
       ] as const) {
         await page.getByRole("button", { name: button, exact: true }).click();
         const box = (await page.getByRole("dialog").boundingBox())!;

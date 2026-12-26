@@ -1,0 +1,6 @@
+2026-12-26T06:49:00Z - First version: T-SQL over CSV files in the browser, with nothing leaving the device
+2026-12-26T09:02:00Z - Casting a decimal to int cuts it off, as SQL Server does
+2026-12-26T11:54:00Z - Sample data about Boston, and an Examples menu of queries over it
+2026-12-26T12:32:00Z - Save queries by name and open them from the Examples menu
+2026-12-26T14:51:00Z - More actions menu, this changelog, a Larger button on dialogs, and Install as an app in Display settings
+2026-12-26T14:52:00Z - Header, density, text size and button size in the command palette

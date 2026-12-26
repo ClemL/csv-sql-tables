@@ -56,7 +56,7 @@ export interface TabState extends SavedTab {
   readonly version: number;
 }
 
-export type DialogName = "display" | "shortcuts" | "help" | "palette" | "history" | "queries" | null;
+export type DialogName = "display" | "shortcuts" | "help" | "changelog" | "palette" | "history" | "queries" | null;
 export interface Notice {
   readonly id: number;
   readonly kind: "info" | "error";

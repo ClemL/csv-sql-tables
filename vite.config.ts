@@ -1,11 +1,16 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { SECURITY_HEADERS } from "./security-headers.ts";
 import { WEB_APP_MANIFEST } from "./web-app-manifest.ts";
 
+const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+
 export default defineConfig({
+  // Shown in the status bar and the changelog.
+  define: { __APP_VERSION__: JSON.stringify(version), __BUILT_AT__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     // A hand-written service worker (src/sw.ts) with the build's file list injected. The two Wasm files are in it, so

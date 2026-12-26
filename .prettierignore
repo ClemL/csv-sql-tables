@@ -13,3 +13,6 @@ src/ui/hotkeys.ts
 src/ui/back-to-close.ts
 src/ui/CommandPalette.tsx
 src/ui/commands.ts
+src/ui/install.ts
+src/ui/changelog.ts
+src/ui/eastern-time.ts

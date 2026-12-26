@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { registerServiceWorker } from "./pwa/register.ts";
+import { syncThemeColor } from "./state/display.ts";
 import { flushTabs, importFiles, mayLeave, startApp } from "./state/store.ts";
 import "./ui/palette.css";
 import "./ui/looks.css";
@@ -13,6 +14,8 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+syncThemeColor();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeColor);
 void startApp();
 registerServiceWorker();
 

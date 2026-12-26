@@ -17,6 +17,7 @@ import {
 } from "./state/store.ts";
 import { EXAMPLES } from "./state/sample.ts";
 import { useBackToClose } from "./ui/back-to-close.ts";
+import { ChangelogDialog } from "./ui/ChangelogDialog.tsx";
 import { CommandPalette, PaletteButton } from "./ui/CommandPalette.tsx";
 import { DisplayDialog } from "./ui/DisplayDialog.tsx";
 import { Editor, runEditor } from "./ui/Editor.tsx";
@@ -46,7 +47,7 @@ export function App() {
         href="#query"
         onClick={() => document.querySelector<HTMLElement>(".cm-content")?.focus()}
       >
-        Skip to the query
+        Skip to content
       </a>
       <Header />
       <Banners />
@@ -83,6 +84,16 @@ function Scrim() {
   return <div className="scrim" onClick={close} />;
 }
 
+/** The ⋯ menu: what the bar has no room for. The ids are the palette's commands; null is a line. */
+const MORE = ["open", "save", "save-query", null, "translated", "restart", null, "changelog", "shortcuts", "clear"];
+const moreItems = () => {
+  const all = commands();
+  return MORE.map((id) => {
+    const c = all.find((x) => x.id === id);
+    return c ? { label: c.label, hint: c.hotkey, disabled: c.disabled, danger: id === "clear", run: c.run } : null;
+  });
+};
+
 function Header() {
   const drawer = useApp((s) => s.drawer);
   const count = useApp((s) => s.tables.length);
@@ -116,10 +127,13 @@ function Header() {
       >
         <Icon name="help" />
       </button>
+      <MenuButton label="More actions" title="Save, restart the engine, the changelog and more" items={moreItems}>
+        ⋯
+      </MenuButton>
       <button
         aria-label="Display settings"
         aria-haspopup="dialog"
-        title="Theme, header, density, text size, button size, this screen and the keyboard shortcuts"
+        title="Theme, header, density, text size, button size, install as an app, this screen and the keyboard shortcuts"
         onClick={() => openDialog("display")}
       >
         <Icon name="gear" />
@@ -277,6 +291,7 @@ function Dialogs() {
       {dialog === "display" && <DisplayDialog />}
       {dialog === "shortcuts" && <ShortcutsDialog />}
       {dialog === "help" && <HelpDialog />}
+      {dialog === "changelog" && <ChangelogDialog />}
       {dialog === "history" && <HistoryPanel />}
       {dialog === "queries" && <SavedQueries />}
       <ImportDialog />

@@ -13,7 +13,8 @@ Post these at the end of every response, so they are one click away:
 
 ## Commands
 
-- `npm ci`: install.
+- `npm ci`: install. On a new Windows PC, `scripts/setup-windows.ps1` installs Git, Node and the packages; add anything new
+  that development needs to it.
 - `npm run lint`, `npm run format:check`, `npm run typecheck` (three tsconfig files), `npm test` (Vitest).
   One file: `npx vitest run tests/sql/compatibility.test.ts`.
 - `npm run test:e2e`: builds, serves `dist/` with the production headers on port 4174, and runs Playwright. In cloud
@@ -42,6 +43,8 @@ Post these at the end of every response, so they are one click away:
 - UI code reaches the engine only through `QueryEngine` (`src/engine/QueryEngine.ts`), so native DuckDB could replace it.
 - Every new action is also in `commands()` in `src/ui/shortcuts.ts`. A new menu, dialog or panel calls
   `useBackToClose(open, close)`.
+- A user-visible change adds one line at the end of `src/updates.txt` (`<UTC time> - text`), the changelog behind the version
+  in the status bar. Refactors, tests and tooling do not.
 - Every font size is `calc(<n>px * var(--text-scale))`, and padding uses `var(--density)`.
 - Tests never contain real patient data; invent it.
 
