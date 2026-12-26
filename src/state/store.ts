@@ -28,7 +28,7 @@ import {
 } from "../workspace/store.ts";
 import { applyDisplay, DISPLAY, DISPLAY_KEYS, readDisplay, type Display, type DisplayKey } from "./display.ts";
 import { MAX_ROWS, runScript, whyNotInto, type Outcome, type QueryResult } from "./queryService.ts";
-import { SAMPLE_SQL, sampleFiles } from "./sample.ts";
+import { EXAMPLES, sampleFiles } from "./sample.ts";
 import { translator } from "./translator.ts";
 
 export interface Question {
@@ -306,12 +306,19 @@ async function problem(p: PickedFile, options: ImportOptions, e: ImportProblem):
   return choice ? importOne(p, { ...options, skipBadRows: true }) : false;
 }
 
-export async function loadSample(): Promise<void> {
-  await importFiles(sampleFiles().map((file) => ({ file })));
+/** Opens an example query, loading whichever sample files are not tables yet. */
+export async function loadSample(sql = EXAMPLES[0]!.sql): Promise<void> {
+  const has = (file: File) => get().tables.some((t) => sameTable(t.name, file.name.replace(/\.csv$/, "")));
+  const missing = sampleFiles().filter((file) => !has(file) && !get().loading.includes(file.name));
+  const own = get().tables.some((t) => t.origin === "file");
+  await importFiles(missing.map((file) => ({ file })));
   const tab = active();
-  if (!tab.sql.trim()) setSql(tab.id, SAMPLE_SQL);
-  // Invented files have nothing to reopen.
-  void write("files", []);
+  const open = get().tabs.find((t) => t.sql === sql);
+  if (open) selectTab(open.id);
+  else if (!tab.sql.trim()) setSql(tab.id, sql);
+  else addTab(sql);
+  // Built-in files have nothing to reopen.
+  if (!own) void write("files", []);
 }
 
 export async function reopenLast(): Promise<void> {

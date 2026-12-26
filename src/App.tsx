@@ -6,12 +6,14 @@ import {
   closeTab,
   dismiss,
   importFiles,
+  loadSample,
   openDialog,
   restartEngine,
   selectTab,
   setOption,
   useApp,
 } from "./state/store.ts";
+import { EXAMPLES } from "./state/sample.ts";
 import { useBackToClose } from "./ui/back-to-close.ts";
 import { CommandPalette, PaletteButton } from "./ui/CommandPalette.tsx";
 import { DisplayDialog } from "./ui/DisplayDialog.tsx";
@@ -20,6 +22,7 @@ import { HelpDialog } from "./ui/HelpDialog.tsx";
 import { HistoryPanel } from "./ui/HistoryPanel.tsx";
 import { Icon } from "./ui/icons.tsx";
 import { ImportDialog } from "./ui/ImportDialog.tsx";
+import { MenuButton } from "./ui/Menu.tsx";
 import { QuestionDialog } from "./ui/QuestionDialog.tsx";
 import { Results } from "./ui/Results.tsx";
 import { commands, listen } from "./ui/shortcuts.ts";
@@ -204,6 +207,13 @@ function RunBar() {
           <Icon name="play" /> Run <kbd>F5</kbd>
         </button>
       )}
+      <MenuButton
+        label="Examples"
+        title="Example queries over sample data about Boston"
+        items={() => EXAMPLES.map(({ label, sql }) => ({ label, run: () => void loadSample(sql) }))}
+      >
+        Examples
+      </MenuButton>
       <label className="check" title="Show the SQL the engine received, to diagnose an odd result">
         <input type="checkbox" checked={translated} onChange={(e) => setOption("showTranslated", e.target.checked)} />
         Show translated SQL
