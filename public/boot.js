@@ -1,0 +1,21 @@
+/* global document, window */
+// Applies the saved display settings before first paint, so nothing flashes. A file rather than an inline script, which
+// the Content-Security-Policy would block. The lists match src/state/display.ts; a default or an unknown value sets
+// nothing.
+(function () {
+  var allowed = {
+    theme: ["data-theme", "light", "dark", "oled", "contrast", "terminal", "paper", "fluent"],
+    header: ["data-header", "compact"],
+    density: ["data-density", "compact", "cozy"],
+    textSize: ["data-text", "75", "90", "115", "130"],
+    buttonSize: ["data-buttons", "medium", "small"],
+  };
+  for (var key in allowed) {
+    try {
+      var value = JSON.parse(window.localStorage.getItem("select-into:" + key));
+      if (allowed[key].indexOf(value) > 0) document.documentElement.setAttribute(allowed[key][0], value);
+    } catch {
+      // Storage disabled or a damaged value: keep the default.
+    }
+  }
+})();

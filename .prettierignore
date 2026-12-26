@@ -1,0 +1,15 @@
+dist
+node_modules
+package-lock.json
+tests/fixtures
+test-results
+playwright-report
+SPEC.md
+# Shared byte for byte with the owner's other apps; reformatting them here would fork them.
+src/ui/palette.css
+src/ui/looks.css
+src/ui/chrome.css
+src/ui/hotkeys.ts
+src/ui/back-to-close.ts
+src/ui/CommandPalette.tsx
+src/ui/commands.ts

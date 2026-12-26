@@ -1,0 +1,16 @@
+# Line endings: LF in the repository and in every checkout, whatever core.autocrlf is set to. Prettier checks for LF
+# (its default), and Git for Windows otherwise checks files out with CRLF, which fails `npm run format:check` on
+# every file.
+* text=auto eol=lf
+
+# Test fixtures are byte-exact inputs (CRLF, mixed line endings, BOMs, UTF-16, cp1252): never convert them.
+tests/fixtures/** -text
+
+# Binary files.
+*.png binary
+*.ico binary
+*.gif binary
+*.jpg binary
+*.xlsx binary
+*.gz binary
+*.zip binary

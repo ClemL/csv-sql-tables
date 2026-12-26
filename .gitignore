@@ -1,0 +1,8 @@
+node_modules/
+dist/
+tests/fixtures/gen/
+test-results/
+playwright-report/
+*.log
+.vercel/
+results/

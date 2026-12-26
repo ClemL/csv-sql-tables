@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "security-headers.ts",
+    "web-app-manifest.ts",
+    "tests",
+    "src/engine",
+    "src/sql"
+  ],
+  "exclude": ["src/engine/DuckDbWasmEngine.ts"]
+}
