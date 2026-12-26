@@ -26,10 +26,16 @@ test("identifiers stay text where they must, and the rest get their types", () =
   expect(types["npi_registry.UpdatedOn"]).toBe("date");
 });
 
-test("every site has an owner, every owner a site, and every pharmacy a registry record", async () => {
+test("every owner has a site, only clinics lack an owner, and every pharmacy has a registry record", async () => {
   const [, owners, zips] = await example("Who owns");
-  expect(owners).toHaveLength(17);
-  expect(await s.run("SELECT COUNT(*) FROM #sites s JOIN owners o ON o.OwnerId = s.OwnerId")).toEqual([["44"]]);
+  // The 17 owners, then the clinics whose owner is not recorded.
+  expect(owners).toHaveLength(18);
+  expect(owners!.at(-1)).toEqual(["(not recorded)", null, "0", "88", "0", "27"]);
+  expect(
+    await s.run(
+      "SELECT DISTINCT Kind FROM #sites s WHERE NOT EXISTS (SELECT 1 FROM owners o WHERE o.OwnerId = s.OwnerId)",
+    ),
+  ).toEqual([["Clinic"]]);
   expect(owners).toContainEqual(["Mass General Brigham", "Health system", "5", "3", "0", "4"]);
   expect(zips).toContainEqual(["Boston Medical Center - Brighton", "02135", "None listed", null, ""]);
   const [matched, extra] = await example("Match NPIs");
@@ -58,5 +64,23 @@ test("the other examples give the right answers", async () => {
   const [dates] = await example("Old");
   expect(dates).toHaveLength(19);
   const [, gaps] = await example("Find");
-  expect([...new Set(gaps!.map((r) => r[0]))]).toEqual(["02119", "02129", "02130", "02131", "02135"]);
+  expect(gaps!.map((r) => r[0])).toEqual([
+    "02108",
+    "02109",
+    "02113",
+    "02119",
+    "02121",
+    "02126",
+    "02127",
+    "02129",
+    "02130",
+    "02131",
+    "02132",
+    "02134",
+    "02135",
+    "02136",
+    "02167",
+    "02467",
+  ]);
+  expect(gaps).toContainEqual(["02130", "2", "7"]);
 });

@@ -263,6 +263,10 @@ button {
   white-space: nowrap;
   cursor: pointer;
 }
+/* The display above would otherwise show a hidden button, such as the one that lets Enter submit a dialog. */
+button[hidden] {
+  display: none;
+}
 button:hover:not(:disabled) {
   border-color: var(--accent);
 }
@@ -1041,6 +1045,8 @@ main {
   flex-direction: column;
   min-width: 200px;
   max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   padding: 4px;
   font-family: var(--font-sans);
   background: var(--bg);

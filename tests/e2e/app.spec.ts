@@ -7,15 +7,15 @@ test("the sample data loads, runs and makes a table", async ({ page }) => {
   for (const [name, rows] of Object.entries({
     owners: "17",
     hospitals: "17",
-    clinics: "10",
+    clinics: "101",
     pharmacies: "17",
     npi_registry: "19",
   }))
     await expect(table(page, name).locator(".count")).toHaveText(rows);
   await page.locator(".cm-content").focus();
   await page.keyboard.press("F5");
-  await expect(status(page)).toHaveText("17 rows");
-  await expect(table(page, "#sites").locator(".count")).toHaveText("44");
+  await expect(status(page)).toHaveText("18 rows");
+  await expect(table(page, "#sites").locator(".count")).toHaveText("135");
   await expect(cell(page, 0, 0)).toHaveText("CVS Health");
   await page.getByRole("tab", { name: /^Result 2/ }).click();
   await expect(page.getByTestId("grid")).toContainText("02135");
@@ -46,6 +46,37 @@ test("the Examples menu loads the sample once and opens each query", async ({ pa
   await expect(status(page)).toHaveText("19 rows");
   await expect(cell(page, 0, 3)).toHaveText("2011-10-07");
   await expect(page.locator("[data-table]")).toHaveCount(5);
+});
+
+test("a query saved by name is in the Examples menu after a reload, until it is deleted", async ({ page }) => {
+  await open(page);
+  const examples = page.getByRole("button", { name: "Examples" });
+  const save = async (sql: string) => {
+    await write(page, sql);
+    await examples.click();
+    await page.getByRole("menuitem", { name: "Save this query" }).click();
+    await page.getByLabel("Name").fill("My count");
+    await expect(page.locator(".buttons button:visible")).toHaveText(["Cancel", "Save query"]);
+    await page.getByRole("button", { name: "Save query" }).click();
+  };
+  await save("SELECT 1");
+  await expect(page.getByRole("tab", { name: "My count" })).toBeVisible();
+  await save("SELECT 2");
+  await page.getByRole("button", { name: "Replace" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await write(page, "SELECT 3");
+  await examples.click();
+  await page.getByRole("menuitem", { name: "My count" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("SELECT 2");
+  await examples.click();
+  await page.getByRole("menuitem", { name: "Saved queries" }).click();
+  await page.getByRole("button", { name: "Delete My count" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Queries you save are listed here")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await examples.click();
+  await expect(page.getByRole("menuitem", { name: "My count" })).toHaveCount(0);
 });
 
 test("a running query can be cancelled and the app keeps working", async ({ page }) => {

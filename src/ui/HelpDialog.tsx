@@ -59,8 +59,8 @@ export function HelpDialog() {
             blocks requests to other sites.
           </li>
           <li>
-            This device remembers your query text, history, options and which files were open, not what is in them.
-            History can be switched off in the History panel.
+            This device remembers your query text, saved queries, history, options and which files were open, not what
+            is in them. History can be switched off in the History panel.
           </li>
           <li>
             Your organization’s policy still decides whether patient data may be opened in this tool on this device.
