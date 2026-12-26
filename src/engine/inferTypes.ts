@@ -55,7 +55,9 @@ export interface Inferred {
 
 const matches = (col: string, regex: string) => `regexp_full_match(${col}, ${quoteText(regex)})`;
 const parsed = (col: string, f: DateFormat) =>
-  `(${matches(col, f.regex)} AND try_strptime(${col}, ${quoteText(f.format)}) IS NOT NULL)`;
+  // CASE, because AND may evaluate both sides, and parsing a value that does not fit is slow.
+  `CASE WHEN ${matches(col, f.regex)} THEN try_strptime(${col}, ${quoteText(f.format)}) IS NOT NULL ELSE false END`;
+const EARLY_ROWS = 2000;
 const count = (v: unknown) => Number(v ?? 0);
 
 async function countAll(db: Db, table: string, tests: readonly (readonly [string, string])[], limit?: number) {
@@ -76,7 +78,7 @@ export async function inferTypes(db: Db, table: string, width: number): Promise<
       [`${c}_d`, matches(c, DECIMAL)],
       [`${c}_t`, matches(c, DATE_LIKE)],
     ] as const;
-  const early = await countAll(db, table, cols.flatMap(basic), 2000);
+  const early = await countAll(db, table, cols.flatMap(basic), EARLY_ROWS);
   // A column whose first rows already break every rule cannot be promoted; skip its full check.
   const open = cols.filter((c) => {
     const n = count(early[`${c}_n`]);
@@ -84,10 +86,13 @@ export async function inferTypes(db: Db, table: string, width: number): Promise<
   });
   const full = await countAll(db, table, open.flatMap(basic));
   const dated = open.filter((c) => count(full[`${c}_n`]) > 0 && count(full[`${c}_t`]) === count(full[`${c}_n`]));
+  const formats = (c: string) => DATE_FORMATS.map((f, k) => [`${c}_f${k}`, parsed(c, f)] as const);
+  // Testing every format on every row would take most of an import's time, so the first rows narrow them down.
+  const earlyDates = await countAll(db, table, dated.flatMap(formats), EARLY_ROWS);
   const dates = await countAll(
     db,
     table,
-    dated.flatMap((c) => DATE_FORMATS.map((f, k) => [`${c}_f${k}`, parsed(c, f)] as const)),
+    dated.flatMap((c) => formats(c).filter(([name]) => count(earlyDates[name]) === count(early[`${c}_n`]))),
   );
   return cols.map((c): Inferred => {
     const n = count(full[`${c}_n`]);
