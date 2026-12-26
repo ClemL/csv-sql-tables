@@ -22,7 +22,7 @@ save the results as new tables or CSV files.
   ignore case, as in SQL Server's default collation. Show translated SQL displays what ran.
 - **Results:** sort, select, copy (tab-separated, Markdown or an `IN (…)` list), save as a table or CSV. The grid shows
   10,000 rows; exports always hold all of them.
-- **Workspace:** query tabs, history and options are kept on the device. File contents are not.
+- **Workspace:** query tabs, queries you save by name (**Examples** menu), history and options are kept on the device. File contents are not.
 - **Offline:** after the first visit the app works without a network, and it can be installed.
 - **Keyboard:** `F5` or `Ctrl+Enter` runs the query or the selection, `Ctrl+K` opens the command palette, `F1` lists every key.
 
@@ -31,7 +31,9 @@ window functions, a running total, `STRING_AGG`, date math and `EXCEPT`. The fil
 
 - `hospitals` and `clinics`: from the
   [state's list of licensed facilities](https://www.mass.gov/info-details/find-information-about-licensed-or-certified-health-care-facilities)
-  of September 8, 2026. The hospitals are all of Boston's on that list; the clinics are a selection.
+  of September 8, 2026. The hospitals are all of Boston's on that list; the clinics are
+  every clinic and clinic satellite, and seven hospital satellites. `OwnerId` is empty where the owner was not looked up,
+  and ZIP codes are the list's, some of them out of date.
 - `pharmacies`: a selection, with NPIs that join to `npi_registry`, taken from the
   [federal NPI registry](https://npiregistry.cms.hhs.gov) on December 26, 2026.
 - `owners`: joined to the others by `OwnerId`.

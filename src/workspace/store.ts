@@ -14,6 +14,11 @@ export interface SavedTab {
   readonly name: string;
   readonly sql: string;
 }
+/** A query the user named and kept, listed in the Examples menu. Names are unique, ignoring case. */
+export interface SavedQuery {
+  readonly name: string;
+  readonly sql: string;
+}
 export interface HistoryEntry {
   readonly id: string;
   readonly sql: string;
@@ -40,6 +45,7 @@ export interface Workspace {
   activeTab: string;
   history: readonly HistoryEntry[];
   options: Options;
+  queries: readonly SavedQuery[];
 }
 
 let db: UseStore | null = null;

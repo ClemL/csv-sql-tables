@@ -8,7 +8,9 @@ import {
   importFiles,
   loadSample,
   openDialog,
+  openQuery,
   restartEngine,
+  saveQuery,
   selectTab,
   setOption,
   useApp,
@@ -25,6 +27,7 @@ import { ImportDialog } from "./ui/ImportDialog.tsx";
 import { MenuButton } from "./ui/Menu.tsx";
 import { QuestionDialog } from "./ui/QuestionDialog.tsx";
 import { Results } from "./ui/Results.tsx";
+import { SavedQueries } from "./ui/SavedQueries.tsx";
 import { commands, listen } from "./ui/shortcuts.ts";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog.tsx";
 import { savedShare, Splitter } from "./ui/Splitter.tsx";
@@ -190,6 +193,17 @@ function RunBar() {
   const running = useApp((s) => s.running !== null);
   const engine = useApp((s) => s.engine);
   const translated = useApp((s) => s.options.showTranslated);
+  const items = () => {
+    const { queries } = useApp.getState();
+    return [
+      ...queries.map((q) => ({ label: q.name, run: () => openQuery(q.sql, q.name) })),
+      ...(queries.length ? [null] : []),
+      ...EXAMPLES.map(({ label, sql }) => ({ label, run: () => void loadSample(sql) })),
+      null,
+      { label: "Save this query…", run: () => void saveQuery() },
+      { label: "Saved queries…", run: () => openDialog("queries") },
+    ];
+  };
   return (
     <div className="runbar">
       {running ? (
@@ -207,11 +221,7 @@ function RunBar() {
           <Icon name="play" /> Run <kbd>F5</kbd>
         </button>
       )}
-      <MenuButton
-        label="Examples"
-        title="Example queries over sample data about Boston"
-        items={() => EXAMPLES.map(({ label, sql }) => ({ label, run: () => void loadSample(sql) }))}
-      >
+      <MenuButton label="Examples" title="Your saved queries, and examples over sample data about Boston" items={items}>
         Examples
       </MenuButton>
       <label className="check" title="Show the SQL the engine received, to diagnose an odd result">
@@ -268,6 +278,7 @@ function Dialogs() {
       {dialog === "shortcuts" && <ShortcutsDialog />}
       {dialog === "help" && <HelpDialog />}
       {dialog === "history" && <HistoryPanel />}
+      {dialog === "queries" && <SavedQueries />}
       <ImportDialog />
       <QuestionDialog />
     </>

@@ -1,7 +1,9 @@
 // Boston hospitals, clinics and pharmacies and who owns them, so a first visit has something real to join. Public facts
 // only, nothing about patients. A demonstration, not a directory to rely on:
 // - hospitals: every acute and non-acute hospital in Boston on the state's list of licensed facilities (Department of
-//   Public Health, September 8, 2026), with its facility ID and licensed beds. Clinics: a selection from that list.
+//   Public Health, September 8, 2026), with its facility ID and licensed beds. Clinics: every clinic and clinic
+//   satellite in Boston on that list, and seven hospital satellites. OwnerId is empty where the owner was not looked up;
+//   ZIP codes are the list's, some of them out of date.
 // - pharmacies: a selection. NPIs and npi_registry: the federal NPI registry (NPPES), December 26, 2026.
 const OWNERS = `OwnerId,OwnerName,OwnerType
 01,Mass General Brigham,Health system
@@ -41,17 +43,108 @@ const HOSPITALS = `StateId,HospitalName,OwnerId,Address,Neighborhood,Zip,License
 2316,Shriners Children's Boston,16,51 Blossom St,West End,02114,9
 2821,Lemuel Shattuck Hospital,17,170 Morton St,Jamaica Plain,02130,119
 `;
-const CLINICS = `StateId,ClinicName,OwnerId,Address,Neighborhood,Zip
-2HGL,Charlestown HealthCare Center,01,73 High St,Charlestown,02129
-26XT,Brookside Community Health Center,01,3297 Washington St,Jamaica Plain,02130
-27EO,Southern Jamaica Plain Health Center,01,640 Centre St,Jamaica Plain,02130
-27L0,Bowdoin Street Health Center,02,230 Bowdoin St,Dorchester,02122
-2WRI,Martha Eliot Health Center,05,75 Bickford St,Jamaica Plain,02130
-4519,Fenway Health,07,1340 Boylston St,Fenway,02215
-2X34,Codman Square Health Center,08,637 Washington St,Dorchester,02124
-4012,The Dimock Center,09,45 Dimock St,Roxbury,02119
-4144,Whittier Street Health Center,10,1290 Tremont St,Roxbury,02120
-2VFP,NeighborHealth,11,20 Maverick Sq,East Boston,02128
+const CLINICS = `StateId,ClinicName,LicensedAs,OwnerId,Address,Zip
+42NW,112 Southampton Shelter,Clinic Satellite,,112 Southampton St,02118
+4Z0R,AFC Urgent Care Back Bay,Clinic,,575 Boylston St,02116
+4405,Albert and Jessie Danielsen Institute,Clinic,,185 Bay State Rd,02215
+4EDI,Arbour Counseling Jamaica Plain,Clinic,,157 Green St,02130
+405M,Arbour Counseling Services Brighton,Clinic Satellite,,14 Fordham Rd,02134
+4243,Arlington Youth Consultation Center,Clinic,,670R Massachusetts Ave,02467
+4469,Atrius Health-Copley Practice,Clinic Satellite,,142 Berkeley St,02116
+4016,Atrius Health-Kenmore Practice,Clinic Satellite,,133 Brookline Ave,02215
+4219,Atrius Health-Post Office Square Practice,Clinic Satellite,,147 Milk St,02109
+4295,Atrius Health-West Roxbury Practice,Clinic Satellite,,291 Independence Dr,02167
+4M14,BHCHP Family Care Clinic,Clinic Satellite,,1785 Columbus Ave,02119
+4YHQ,BPHC South Boston Collaborative Behavioral Health,Clinic,,25 James O'Neil St,02127
+4534,BU Dental Health Center,Clinic Satellite,,930 Commonwealth Ave,02215
+4954,BU Goldman School of Dental Medicine,Clinic,,635 Albany St,02118
+4NXK,BU Physical Therapy Center at Ryan Center,Clinic Satellite,,915 Commonwealth Ave,02215
+4ZXH,Back Bay Mental Health,Clinic,,975 Commonwealth Ave,02215
+4LQX,Boston Health Care for the Homeless - Albany St,Clinic,,780 Albany St,02118
+4GR7,Boston Health Care for the Homeless - Harrison Ave,Clinic Satellite,,444 Harrison Ave,02118
+4OF3,Boston Health Care for the Homeless - Southampton St,Clinic Satellite,,112 Southampton St,02118
+498O,Boston Health Care for the Homeless - St. Francis House,Clinic Satellite,,39 Boylston St,02111
+4I4B,Boston Health Care for the Homeless - Women's Clinic,Clinic Satellite,,363 Albany St,02118
+4291,Boston University Rehabilitation Services,Clinic,,635 Commonwealth Ave,02215
+27L0,Bowdoin Street Health Center,Hospital Satellite,02,230 Bowdoin St,02122
+4636,Brighton Allston Mental Health Association,Clinic,,77B Warren St,02135
+26XT,Brookside Community Health Center,Hospital Satellite,01,3297 Washington St,02130
+491C,CCA Primary Care,Clinic,,30 Northampton St,02118
+4DR0,CVS MinuteClinic,Clinic,12,21 Austin St,02129
+4H8L,Center for Anxiety and Related Disorders at BU,Clinic,,900 Commonwealth Ave,02215
+4157,Charles River Community Health,Clinic,,495 Western Ave,02135
+2HGL,Charlestown HealthCare Center,Hospital Satellite,01,73 High St,02129
+4YYK,Child & Family Counseling Center,Clinic,,780 American Legion Hwy,02131
+4O7V,Children's Services of Roxbury Behavioral Health,Clinic,,520 Dudley St,02119
+2X34,Codman Square Health Center,Hospital Satellite,08,637 Washington St,02124
+4IJH,Commonwealth Mental Health and Wellness Center,Clinic,,895 Blue Hill Ave,02124
+4GMD,Community Caring Clinic,Clinic,,55 Warren St,02119
+4344,Community Services Institute,Clinic Satellite,,1100 Washington St,02124
+4142,Daniel Driscoll-Neponset Health Center,Clinic,,398 Neponset Ave,02122
+4027,East Boston Counseling Center,Clinic,,14 Porter St,02128
+4IYT,Eating Disorder Center of Boston,Clinic,,419 Boylston St,02116
+4T7W,Familias Unidas Outpatient Clinic,Clinic,,245 Eustis St,02119
+4082,Family Counseling & Guidance Center,Clinic,,275 West Broadway,02127
+4KB8,Family Intervention Team,Clinic,,1534 Tremont St,02120
+4HUH,Fathers' Uplift,Clinic,,12 Southern Ave,02124
+4519,Fenway Health,Clinic,07,1340 Boylston St,02215
+4PPW,Forsyth Dental Hygiene Program,Clinic,,179 Longwood Ave,02115
+4325,Freedom Trail Clinic,Clinic Satellite,,25 Staniford St,02116
+4413,Geiger-Gibson Community Health Center,Clinic,,250 Mount Vernon St,02125
+4FE7,Guidelight Health Brighton,Clinic Satellite,,20 Guest St,02135
+4104,Harvard School of Dental Medicine,Clinic,,188 Longwood Ave,02115
+4141,Harvard Street Neighborhood Health Center,Clinic,,632 Blue Hill Ave,02121
+4U4K,Institute for Health and Recovery,Clinic Satellite,,105 Chauncy St,02111
+4422,Jamaica Plain MSPCC Family Counseling Center,Clinic,,3815 Washington St,02130
+4I2G,Lighthouse Behavioral Health and Wellness Center,Clinic,,One Westinghouse Plaza,02136
+2WRI,Martha Eliot Health Center,Hospital Satellite,05,75 Bickford St,02130
+41SR,Mass Bay Behavioral Health,Clinic,,50 Redfield St,02122
+4156,Mattapan Community Health Center,Clinic,,1575 Blue Hill Ave,02126
+47EZ,Mattapan Community Health Center at Young Achievers,Clinic Satellite,,20 Outlook Rd,02126
+401Y,McInnis Health Group,Clinic Satellite,,55 Fruit St,02114
+4DVD,McInnis Health Group,Clinic Satellite,,170 Morton St,02130
+4I2P,McInnis Health Group,Clinic Satellite,,17 Court St,02108
+4681,McInnis House Clinic,Clinic Satellite,,780 Albany St,02130
+4U5A,Medical Area Health Service,Clinic Satellite,,275 Longwood Ave,02115
+4OY7,Mentor South Bay,Clinic Satellite,,415 Neponset Ave,02122
+4045,Michael J Gill Health and Wellness Clinic,Clinic,,66 Canal St,02114
+45CP,NEW Health Charlestown,Clinic Satellite,,15 Tufts St,02129
+4UFK,NEW Health at Charlestown High,Clinic Satellite,,240 Medford St,02129
+2VFP,NeighborHealth,Hospital Satellite,11,20 Maverick Sq,02128
+4143,North End Waterfront Health,Clinic,,332 Hanover St,02113
+4EDP,Northeast Family Services,Clinic Satellite,,50 Redfield St,02122
+4RHK,Northeast Health Services - Brighton,Clinic Satellite,,1340 Soldiers Field Rd,02135
+47C7,Northeast Health Services - Government Center,Clinic Satellite,,1 Union St,02108
+40EZ,Northeast Health Services - South End,Clinic Satellite,,660 Harrison Blvd,02118
+4AKD,Northeastern Speech-Language and Hearing Center,Clinic,,30 Leon St,02115
+49KN,Osiris Family Institute,Clinic,,184 Dudley St,02119
+47SE,Overstory Health,Clinic,,580 Harrison Ave,02118
+44CI,PET/CT Services by Tufts MC and Shields,Clinic,,800 Washington St,02111
+4LO0,Parity Urgent Care,Clinic,,950 American Legion Hwy,02131
+4174,Planned Parenthood Greater Boston,Clinic,,1055 Commonwealth Ave,02215
+4WNC,Priority Professional Care,Clinic,,51 Neponset Ave,02122
+43QY,Refugee & Immigrant Assistance Center,Clinic,,253 Roxbury St,02119
+46HI,Renfrew Center of Massachusetts,Clinic,,870R Commonwealth Ave,02215
+4RBL,Sacred Psyche,Clinic,,60 Leo M Birmingham Pkwy,02135
+4417,Shields MRI Boston,Clinic,,161 Granite Ave,02124
+4420,Shields MRI Brighton,Clinic,,385 Western Ave,02135
+4ALR,Sidney Borum Jr. Health Center,Clinic Satellite,07,75 Kneeland St,02115
+4140,South Cove Community Health Center,Clinic,,145 South St,02111
+4FO9,South Cove Community Health Center,Clinic Satellite,,885 Washington St,02111
+27EO,Southern Jamaica Plain Health Center,Hospital Satellite,01,640 Centre St,02130
+42AO,TCFWC Child and Family Wellness Center,Clinic,,1234 Hyde Park Ave,02126
+4F5F,The Center for Effective Therapy,Clinic,,53 Parker Hill Ave,02120
+449V,The Community Clinic,Clinic,,1304 Commonwealth Ave,02134
+4012,The Dimock Center,Clinic,09,45 Dimock St,02119
+4105,Tufts University Dental Clinics,Clinic,,1 Kneeland St,02111
+4617,Upham's Corner Health Center,Clinic,,415 Columbia Rd,02125
+4G6U,Upham's Corner Health Center - Columbia Rd,Clinic Satellite,,500 Columbia Rd,02125
+4397,Upham's Corner Health Center - Columbia Rd (Lenox Building),Clinic Satellite,,636 Columbia Rd,02125
+4OZP,Uplift Behavioral Health Services,Clinic,,5260 Washington St,02132
+4EKP,Veterans/Behavioral Health Center,Clinic Satellite,,895 Blue Hill Ave,02124
+4IQJ,Washington Healthcare,Clinic,,5264 Washington St,02132
+4144,Whittier Street Health Center,Clinic,10,1290 Tremont St,02120
+4NWL,Whittier Street Health Center - Blue Hill Ave,Clinic Satellite,10,278 Blue Hill Ave,02119
 `;
 const PHARMACIES = `Npi,PharmacyName,OwnerId,Address,Neighborhood,Zip
 1477125847,Bowdoin Street on-site pharmacy,02,230 Bowdoin St,Dorchester,02122
@@ -115,15 +208,16 @@ UNION ALL
 SELECT 'Pharmacy', PharmacyName, OwnerId, Zip FROM pharmacies;
 
 -- 2. Join by owner: how many sites of each kind, across how many ZIP codes?
-SELECT o.OwnerName, o.OwnerType,
+-- Many clinics have no owner recorded. The LEFT JOIN keeps them, and ORDER BY puts them last.
+SELECT ISNULL(o.OwnerName, '(not recorded)') AS OwnerName, o.OwnerType,
        SUM(CASE WHEN s.Kind = 'Hospital' THEN 1 ELSE 0 END) AS Hospitals,
        SUM(CASE WHEN s.Kind = 'Clinic' THEN 1 ELSE 0 END) AS Clinics,
        SUM(CASE WHEN s.Kind = 'Pharmacy' THEN 1 ELSE 0 END) AS Pharmacies,
        COUNT(DISTINCT s.Zip) AS ZipCodes
-FROM owners o
-JOIN #sites s ON s.OwnerId = o.OwnerId
+FROM #sites s
+LEFT JOIN owners o ON o.OwnerId = s.OwnerId
 GROUP BY o.OwnerName, o.OwnerType
-ORDER BY COUNT(*) DESC, o.OwnerName;
+ORDER BY CASE WHEN o.OwnerName IS NULL THEN 1 ELSE 0 END, COUNT(*) DESC, o.OwnerName;
 
 -- 3. Join by ZIP code: which listed pharmacies share a hospital's ZIP code, and does the same owner run both?
 SELECT h.HospitalName, h.Zip,
@@ -211,11 +305,11 @@ FROM (SELECT Zip FROM hospitals UNION SELECT Zip FROM clinics) s
 EXCEPT
 SELECT Zip FROM pharmacies;
 
-SELECT g.Zip, h.HospitalName, c.ClinicName
+SELECT g.Zip,
+       (SELECT COUNT(*) FROM hospitals h WHERE h.Zip = g.Zip) AS Hospitals,
+       (SELECT COUNT(*) FROM clinics c WHERE c.Zip = g.Zip) AS Clinics
 FROM #gaps g
-LEFT JOIN hospitals h ON h.Zip = g.Zip
-LEFT JOIN clinics c ON c.Zip = g.Zip
-ORDER BY g.Zip, h.HospitalName, c.ClinicName;
+ORDER BY g.Zip;
 `,
   },
 ];

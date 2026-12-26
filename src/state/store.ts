@@ -24,6 +24,7 @@ import {
   type HistoryEntry,
   type Options,
   type SavedFile,
+  type SavedQuery,
   type SavedTab,
 } from "../workspace/store.ts";
 import { applyDisplay, DISPLAY, DISPLAY_KEYS, readDisplay, type Display, type DisplayKey } from "./display.ts";
@@ -55,7 +56,7 @@ export interface TabState extends SavedTab {
   readonly version: number;
 }
 
-export type DialogName = "display" | "shortcuts" | "help" | "palette" | "history" | null;
+export type DialogName = "display" | "shortcuts" | "help" | "palette" | "history" | "queries" | null;
 export interface Notice {
   readonly id: number;
   readonly kind: "info" | "error";
@@ -73,6 +74,8 @@ interface AppState {
   running: { readonly tab: string; readonly since: number; readonly stuck: boolean } | null;
   history: readonly HistoryEntry[];
   options: Options;
+  /** Queries the user saved by name. */
+  queries: readonly SavedQuery[];
   display: Display;
   dialog: DialogName;
   importing: string | null;
@@ -105,6 +108,7 @@ export const useApp = create<AppState>(() => ({
   running: null,
   history: [],
   options: DEFAULT_OPTIONS,
+  queries: [],
   display: readDisplay(),
   dialog: null,
   importing: null,
@@ -161,12 +165,13 @@ export function ask(q: Question): Promise<{ choice: string | null; input: string
 /* ------------------------------------------------------------ start and restore */
 
 export async function startApp(): Promise<void> {
-  const [tabs, activeTab, history, options, files] = await Promise.all([
+  const [tabs, activeTab, history, options, files, queries] = await Promise.all([
     read("tabs"),
     read("activeTab"),
     read("history"),
     read("options"),
     read("files"),
+    read("queries"),
   ]);
   set((s) => {
     // Typing during these few milliseconds wins over what was stored.
@@ -178,6 +183,7 @@ export async function startApp(): Promise<void> {
       activeTab: restored.some((t) => t.id === activeTab) ? activeTab! : restored[0]!.id,
       history: history ?? [],
       options: { ...DEFAULT_OPTIONS, ...options },
+      queries: queries ?? [],
       lastFiles: s.tables.length ? [] : (files ?? []),
       restored: true,
     };
@@ -312,13 +318,18 @@ export async function loadSample(sql = EXAMPLES[0]!.sql): Promise<void> {
   const missing = sampleFiles().filter((file) => !has(file) && !get().loading.includes(file.name));
   const own = get().tables.some((t) => t.origin === "file");
   await importFiles(missing.map((file) => ({ file })));
-  const tab = active();
-  const open = get().tabs.find((t) => t.sql === sql);
-  if (open) selectTab(open.id);
-  else if (!tab.sql.trim()) setSql(tab.id, sql);
-  else addTab(sql);
+  openQuery(sql);
   // Built-in files have nothing to reopen.
   if (!own) void write("files", []);
+}
+
+/** Shows a query: its own tab when it is open already, else this tab when it is empty, else a new one. */
+export function openQuery(sql: string, name?: string): void {
+  const open = get().tabs.find((t) => t.sql === sql);
+  if (open) return selectTab(open.id);
+  if (active().sql.trim()) addTab(sql);
+  else setSql(active().id, sql);
+  if (name) patchTab(active().id, { name });
 }
 
 export async function reopenLast(): Promise<void> {
@@ -410,6 +421,47 @@ export function addTab(sql = ""): void {
   set((s) => ({ tabs: [...s.tabs, tab], activeTab: tab.id }));
   saveTabs();
 }
+/** Keeps this tab's query by name, in the Examples menu. */
+export async function saveQuery(): Promise<void> {
+  const { id, sql, name } = active();
+  if (!sql.trim()) return notify("info", "Write a query first, then save it.");
+  const { choice, input } = await ask({
+    title: "Save this query",
+    text: "It is listed in the Examples menu and the command palette, and stays on this device.",
+    choices: [{ id: "save", label: "Save query" }],
+    input: { label: "Name", value: name, check: (v) => (v.trim() ? null : "Give the query a name.") },
+  });
+  if (!choice) return;
+  const title = input.trim();
+  const same = (q: SavedQuery) => q.name.toLowerCase() === title.toLowerCase();
+  const before = get().queries.find(same);
+  if (before && before.sql !== sql) {
+    const { choice: replace } = await ask({
+      title: `Replace ${before.name}?`,
+      text: "A saved query already has this name.",
+      choices: [{ id: "replace", label: "Replace", danger: true }],
+    });
+    if (!replace) return;
+  }
+  setQueries([...get().queries.filter((q) => !same(q)), { name: title, sql }]);
+  if (get().tabs.some((t) => t.id === id)) patchTab(id, { name: title });
+  saveTabs();
+  notify("info", `${title} saved in the Examples menu.`);
+}
+export async function deleteQuery(name: string): Promise<void> {
+  const { choice } = await ask({
+    title: `Delete ${name}?`,
+    text: "The saved query is removed from this device.",
+    choices: [{ id: "delete", label: "Delete", danger: true }],
+  });
+  if (choice) setQueries(get().queries.filter((q) => q.name !== name));
+}
+function setQueries(queries: readonly SavedQuery[]): void {
+  const sorted = queries.toSorted((a, b) => a.name.localeCompare(b.name));
+  set({ queries: sorted });
+  void write("queries", sorted);
+}
+
 export async function closeTab(id: string): Promise<void> {
   const tab = get().tabs.find((t) => t.id === id);
   if (!tab) return;
@@ -687,7 +739,7 @@ export const mayLeave = (): boolean => leaving || unsaved().length === 0;
 export async function clearEverything(): Promise<void> {
   const { choice } = await ask({
     title: "Clear everything?",
-    text: "Query tabs, history, options, display settings and the list of files are removed from this device, and every table is closed. Your files on disk are not touched.",
+    text: "Query tabs, saved queries, history, options, display settings and the list of files are removed from this device, and every table is closed. Your files on disk are not touched.",
     choices: [{ id: "clear", label: "Clear everything", danger: true }],
   });
   if (!choice) return;
