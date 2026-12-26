@@ -40,7 +40,7 @@ export function TableList() {
     <nav className="tables" aria-label="Tables">
       <header>
         <h2>Tables</h2>
-        <button title="Add CSV files (Ctrl+O)" onClick={() => void addFiles()}>
+        <button title="Add CSV files (Ctrl+O)" aria-keyshortcuts="Control+O" onClick={() => void addFiles()}>
           <Icon name="plus" /> Add CSV
         </button>
       </header>

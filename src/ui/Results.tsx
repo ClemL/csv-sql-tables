@@ -82,10 +82,18 @@ export function Results() {
             >
               <Icon name="copy" /> <span>Copy</span>
             </MenuButton>
-            <button title="Make a table from the complete result" onClick={() => void saveResultAsTable()}>
+            <button
+              aria-label="Save as table"
+              title="Make a table from the complete result"
+              onClick={() => void saveResultAsTable()}
+            >
               <Icon name="table" /> <span>Save as table</span>
             </button>
-            <button title="Save the complete result as a CSV file (Ctrl+S)" onClick={() => void saveResult()}>
+            <button
+              aria-label="Save CSV"
+              title="Save the complete result as a CSV file (Ctrl+S)"
+              onClick={() => void saveResult()}
+            >
               <Icon name="save" /> <span>Save CSV</span>
             </button>
           </div>

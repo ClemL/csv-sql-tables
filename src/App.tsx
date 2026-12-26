@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  addFiles,
   addTab,
   applyUpdate,
   cancel,
@@ -94,14 +93,6 @@ function Header() {
       <h1 className="title">
         Select<span>Into</span>
       </h1>
-      <button
-        className="add"
-        title="Add CSV files (Ctrl+O)"
-        aria-keyshortcuts="Control+O"
-        onClick={() => void addFiles()}
-      >
-        <Icon name="plus" /> Add CSV
-      </button>
       <PaletteButton onOpen={() => openDialog("palette")} />
       <span className="spacer" />
       <button

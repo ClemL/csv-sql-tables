@@ -682,6 +682,7 @@ main {
 
 /* ---- results ---- */
 .results {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -737,8 +738,17 @@ main {
   font-size: calc(13px * var(--text-scale));
   contain: strict;
 }
+/* Drawn over the grid: the rows would cover the scroller's own outline. */
 .grid:focus-visible {
-  outline-offset: -2px;
+  outline: none;
+}
+.results:has(.grid:focus-visible)::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  content: "";
+  border: 2px solid var(--accent);
 }
 .grid-head {
   position: sticky;
@@ -1100,7 +1110,8 @@ main {
   .drawer-button {
     display: inline-flex;
   }
-  .toolbar :is(.title, .add, .wide-only),
+  .toolbar :is(.title, .wide-only),
+  .runbar kbd,
   .omnibox kbd,
   .result-actions button span,
   .statusbar .local {

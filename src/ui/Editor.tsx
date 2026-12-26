@@ -1,6 +1,6 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, toggleComment } from "@codemirror/commands";
-import { MSSQL, sql } from "@codemirror/lang-sql";
+import { MSSQL, sql, SQLDialect } from "@codemirror/lang-sql";
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { lintKeymap, setDiagnostics } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
@@ -20,6 +20,12 @@ import { useEffect, useRef } from "react";
 import { active, openDialog, run, setSql, useApp } from "../state/store.ts";
 import { sqlCompletion } from "./completion.ts";
 
+/** SQL Server's words, but LEFT and RIGHT colored as the joins they usually are, and APPLY and PARTITION as keywords. */
+const TSQL = SQLDialect.define({
+  ...MSSQL.spec,
+  keywords: `${MSSQL.spec.keywords} apply partition offset fetch next rows only`,
+  builtin: MSSQL.spec.builtin!.replace(/\b(left|right)\b/g, ""),
+});
 const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "var(--syn-keyword)", fontWeight: "600" },
   { tag: [t.string, t.special(t.string)], color: "var(--syn-string)" },
@@ -76,7 +82,7 @@ function stateFor(doc: string): EditorState {
       highlightSelectionMatches(),
       EditorView.lineWrapping,
       placeholder("SELECT TOP 100 * FROM claims"),
-      sql({ dialect: MSSQL }),
+      sql({ dialect: TSQL }),
       syntaxHighlighting(highlight),
       autocompletion({ override: [sqlCompletion(() => useApp.getState().tables)], icons: false }),
       EditorView.contentAttributes.of({ "aria-label": "Query", spellcheck: "false", autocapitalize: "off" }),
