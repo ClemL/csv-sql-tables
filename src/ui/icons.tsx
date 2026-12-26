@@ -5,6 +5,7 @@ const PATHS = {
   play: "M7 5l12 7-12 7Z",
   stop: "M7 7h10v10H7Z",
   menu: "M4 7h16M4 12h16M4 17h16",
+  larger: "M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6",
   more: "M12 6h.01M12 12h.01M12 18h.01",
   chevron: "M9 6l6 6-6 6",
   history: "M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2",

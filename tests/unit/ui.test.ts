@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { statsOf, toInList, toMarkdown, toTsv } from "../../src/state/copyFormats.ts";
 import { DISPLAY, DISPLAY_KEYS } from "../../src/state/display.ts";
+import { parseChangelog } from "../../src/ui/changelog.ts";
+import { formatChangelogEntry } from "../../src/ui/eastern-time.ts";
+import { INSTALL_CAPTURE_SCRIPT } from "../../src/ui/install.ts";
 
 test("boot.js applies the same settings, choices and defaults as the dialog", () => {
   const boot = readFileSync("public/boot.js", "utf8");
@@ -10,6 +13,20 @@ test("boot.js applies the same settings, choices and defaults as the dialog", ()
     const listed = JSON.parse(new RegExp(`${key}: (\\[.*\\])`).exec(boot)![1]!) as string[];
     expect(listed).toEqual([attribute, ...choices.map((c) => c.id).filter((id) => id !== fallback)]);
   }
+});
+
+test("boot.js keeps the browser's install offer", () => {
+  expect(readFileSync("public/boot.js", "utf8")).toContain(INSTALL_CAPTURE_SCRIPT);
+});
+
+test("every changelog line has a UTC time that reads as Eastern time, oldest first", () => {
+  const lines = parseChangelog(readFileSync("src/updates.txt", "utf8"));
+  expect(lines.length).toBeGreaterThan(0);
+  for (const line of lines) {
+    expect(line).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z - \S/);
+    expect(formatChangelogEntry(line)).toMatch(/E[SD]T - /);
+  }
+  expect([...lines].sort()).toEqual(lines);
 });
 
 describe("copy formats", () => {

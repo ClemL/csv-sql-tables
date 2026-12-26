@@ -398,6 +398,7 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 16px;
+  align-items: center;
   padding: calc(4px * var(--density)) calc(12px * var(--density));
   font-size: calc(12px * var(--text-scale));
   color: var(--muted);
@@ -413,6 +414,12 @@ main {
 }
 .statusbar .local {
   margin-left: auto;
+}
+/* Text size and height of the bar's own line, so it does not make the bar taller. */
+.statusbar .version {
+  min-height: 24px;
+  padding: 0 4px;
+  font-size: inherit;
 }
 
 /* ---- tables ---- */
@@ -915,6 +922,25 @@ main {
   border-width: 0 0 0 1px;
   border-radius: 0;
 }
+.dialog.big {
+  width: min(1100px, calc(100vw - 24px));
+  height: calc(100dvh - 32px);
+}
+.dialog-buttons {
+  display: flex;
+  gap: 2px;
+}
+.build-info {
+  font-size: calc(12px * var(--text-scale));
+  color: var(--muted);
+}
+.build-info a {
+  color: var(--accent);
+}
+.changelog li {
+  padding: calc(5px * var(--density)) 0;
+  border-top: 1px solid var(--border);
+}
 .dialog-body {
   display: flex;
   flex-direction: column;
@@ -1122,6 +1148,9 @@ main {
   .result-actions button span,
   .statusbar .local {
     display: none;
+  }
+  .statusbar .version {
+    margin-left: auto;
   }
   .tables {
     position: fixed;

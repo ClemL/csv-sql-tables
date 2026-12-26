@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBackToClose } from "./back-to-close.ts";
 import { Icon } from "./icons.tsx";
 
@@ -12,6 +12,7 @@ export function Dialog(props: {
   closeButton?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [big, setBig] = useState(false);
   useBackToClose(true, props.onClose);
   useEffect(() => {
     const d = ref.current!;
@@ -21,7 +22,7 @@ export function Dialog(props: {
   return (
     <dialog
       ref={ref}
-      className={`dialog ${props.className ?? ""}`}
+      className={`dialog ${props.className ?? ""}${big ? " big" : ""}`}
       aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -36,9 +37,22 @@ export function Dialog(props: {
         <header>
           <h2 id="dialog-title">{props.title}</h2>
           {props.closeButton !== false && (
-            <button className="ghost" aria-label="Close" title="Close (Esc)" onClick={props.onClose}>
-              <Icon name="close" />
-            </button>
+            <span className="dialog-buttons">
+              {props.className !== "side" && (
+                <button
+                  className="ghost"
+                  aria-label="Larger"
+                  aria-pressed={big}
+                  title={big ? "Back to the usual size" : "Larger: fill most of the window"}
+                  onClick={() => setBig(!big)}
+                >
+                  <Icon name="larger" />
+                </button>
+              )}
+              <button className="ghost" aria-label="Close" title="Close (Esc)" onClick={props.onClose}>
+                <Icon name="close" />
+              </button>
+            </span>
           )}
         </header>
         {props.children}

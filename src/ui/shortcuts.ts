@@ -9,6 +9,7 @@ import {
   loadSample,
   openDialog,
   openQuery,
+  resetDisplay,
   restartEngine,
   saveQuery,
   saveResult,
@@ -19,7 +20,7 @@ import {
   useApp,
 } from "../state/store.ts";
 import { EXAMPLES } from "../state/sample.ts";
-import { THEMES } from "../state/display.ts";
+import { DISPLAY, DISPLAY_KEYS } from "../state/display.ts";
 import type { Command } from "./commands.ts";
 import { written } from "./completion.ts";
 import { focusEditor, insertText, runEditor, toggleEditorComment } from "./Editor.tsx";
@@ -189,14 +190,18 @@ export function commands(): Command[] {
       run: () => setOption("showTranslated", !s.options.showTranslated),
     },
     { id: "display", group: "View", label: "Display settings", run: () => openDialog("display") },
-    ...THEMES.map((t) => ({
-      id: `theme-${t.id}`,
-      group: "Theme",
-      label: t.label,
-      run: () => setDisplay("theme", t.id),
-    })),
+    ...DISPLAY_KEYS.flatMap((key) =>
+      DISPLAY[key].choices.map((c) => ({
+        id: `${key}-${c.id}`,
+        group: DISPLAY[key].label,
+        label: c.label,
+        run: () => setDisplay(key, c.id),
+      })),
+    ),
+    { id: "display-reset", group: "View", label: "Reset display settings", run: resetDisplay },
     { id: "shortcuts", group: "Help", label: "Keyboard shortcuts", ...keyOf("help"), run: RUN.help },
     { id: "help", group: "Help", label: "T-SQL here, and your data", run: () => openDialog("help") },
+    { id: "changelog", group: "Help", label: "Changelog", run: () => openDialog("changelog") },
     { id: "palette", group: "Help", label: "Command palette", ...keyOf("palette"), run: RUN.palette },
     {
       id: "restart",

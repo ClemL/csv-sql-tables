@@ -35,13 +35,13 @@ export const BUTTON_SIZES = [
   { id: "small", label: "Small", tip: "About 24px tall, the smallest target the accessibility guidelines allow" },
 ] as const;
 
-/** Each setting: its key, the attribute boot.js sets, its choices and its default. */
+/** Each setting: its key and name, the attribute boot.js sets, its choices and its default. */
 export const DISPLAY = {
-  theme: { attribute: "data-theme", choices: THEMES, fallback: "system" },
-  header: { attribute: "data-header", choices: HEADERS, fallback: "standard" },
-  density: { attribute: "data-density", choices: DENSITIES, fallback: "normal" },
-  textSize: { attribute: "data-text", choices: TEXT_SIZES, fallback: "100" },
-  buttonSize: { attribute: "data-buttons", choices: BUTTON_SIZES, fallback: "auto" },
+  theme: { label: "Theme", attribute: "data-theme", choices: THEMES, fallback: "system" },
+  header: { label: "Header", attribute: "data-header", choices: HEADERS, fallback: "standard" },
+  density: { label: "Density", attribute: "data-density", choices: DENSITIES, fallback: "normal" },
+  textSize: { label: "Text size", attribute: "data-text", choices: TEXT_SIZES, fallback: "100" },
+  buttonSize: { label: "Button size", attribute: "data-buttons", choices: BUTTON_SIZES, fallback: "auto" },
 } as const;
 export type DisplayKey = keyof typeof DISPLAY;
 export type Display = Record<DisplayKey, string>;
@@ -64,12 +64,19 @@ export function applyDisplay(key: DisplayKey, value: string): void {
   const { attribute, fallback } = DISPLAY[key];
   if (value === fallback) document.documentElement.removeAttribute(attribute);
   else document.documentElement.setAttribute(attribute, value);
+  syncThemeColor();
   try {
     if (value === fallback) localStorage.removeItem(PREFIX + key);
     else localStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch {
     // Storage disabled: the choice lasts until the page closes.
   }
+}
+
+/** Colours the browser's own bar like the header. */
+export function syncThemeColor(): void {
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--panel").trim();
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", color);
 }
 
 /** The grid's row height in pixels, for the virtualizer: it matches the CSS, which cannot be asked before rows exist. */

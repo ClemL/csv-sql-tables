@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { statsOf } from "../state/copyFormats.ts";
 import { rowCountText, useApp } from "../state/store.ts";
+import { VersionButton } from "./ChangelogDialog.tsx";
 import { cutOut } from "./ResultGrid.tsx";
 import { useSelection } from "./selection.ts";
 
@@ -53,6 +54,7 @@ export function StatusBar() {
       >
         Files stay on this device
       </span>
+      <VersionButton />
     </footer>
   );
 }

@@ -19,3 +19,9 @@
     }
   }
 })();
+
+// Keeps the install offer, often made before the page has rendered, for Display settings. This is
+// INSTALL_CAPTURE_SCRIPT from src/ui/install.ts.
+/* eslint-disable no-undef, no-empty, @typescript-eslint/no-unused-vars */
+// prettier-ignore
+if (window.addEventListener) (function(){var w=window;function f(){try{w.dispatchEvent(new Event("installpromptchange"))}catch(e){}}w.addEventListener('beforeinstallprompt',function(e){e.preventDefault();w.__installPrompt=e;f()});w.addEventListener('appinstalled',function(){w.__installPrompt=null;w.__appInstalled=true;f()})})();

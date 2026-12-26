@@ -1,17 +1,10 @@
 // Display settings: what every one of the owner's apps offers behind its header gear, in the same order. A choice
 // applies at once and leaves the dialog open.
 import { useEffect, useState } from "react";
-import { DISPLAY, type DisplayKey } from "../state/display.ts";
+import { DISPLAY, DISPLAY_KEYS } from "../state/display.ts";
 import { openDialog, resetDisplay, setDisplay, setOption, useApp } from "../state/store.ts";
 import { Dialog } from "./Dialog.tsx";
-
-const LABELS: readonly [DisplayKey, string][] = [
-  ["theme", "Theme"],
-  ["header", "Header"],
-  ["density", "Density"],
-  ["textSize", "Text size"],
-  ["buttonSize", "Button size"],
-];
+import { InstallApp } from "./InstallApp.tsx";
 
 const screenText = () =>
   `${innerWidth} × ${innerHeight} CSS pixels at ${Math.round(devicePixelRatio * 100) / 100}× (screen ${screen.width} × ${screen.height})`;
@@ -27,9 +20,9 @@ export function DisplayDialog() {
   }, []);
   return (
     <Dialog title="Display settings" onClose={() => openDialog(null)}>
-      {LABELS.map(([key, label]) => (
+      {DISPLAY_KEYS.map((key) => (
         <div className="setting" key={key}>
-          <h3 id={`display-${key}`}>{label}</h3>
+          <h3 id={`display-${key}`}>{DISPLAY[key].label}</h3>
           <div className="seg" role="group" aria-labelledby={`display-${key}`}>
             {DISPLAY[key].choices.map((c) => (
               <button
@@ -59,6 +52,7 @@ export function DisplayDialog() {
           Add a byte order mark to saved files, for accents in Excel
         </label>
       </div>
+      <InstallApp />
       <div className="setting">
         <h3>This screen</h3>
         <p data-testid="screen-size">{size}</p>
