@@ -4,12 +4,26 @@ import { BIG, cell, CLAIMS, download, DRUGS, load, menu, open, run, status, tabl
 test("the sample data loads, runs and makes a table", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Try it with sample data" }).click();
-  await expect(table(page, "claims").locator(".count")).toHaveText("240");
-  await expect(table(page, "drugs")).toBeVisible();
+  for (const [name, rows] of Object.entries({ owners: "14", hospitals: "11", clinics: "10", pharmacies: "17" }))
+    await expect(table(page, name).locator(".count")).toHaveText(rows);
   await page.locator(".cm-content").focus();
   await page.keyboard.press("F5");
-  await expect(status(page)).toHaveText("5 rows");
-  await expect(table(page, "#totals")).toBeVisible();
+  await expect(status(page)).toHaveText("14 rows");
+  await expect(table(page, "#sites").locator(".count")).toHaveText("38");
+  await expect(cell(page, 0, 0)).toHaveText("CVS Health");
+  await page.getByRole("tab", { name: /^Result 2/ }).click();
+  await expect(page.getByTestId("grid")).toContainText("02135");
+});
+
+test("the sample query opens in a new tab when the current one has text", async ({ page }) => {
+  await open(page);
+  await write(page, "SELECT 1");
+  await page.keyboard.press("Control+Shift+p");
+  await page.getByRole("combobox").fill("load the sample data");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cm-content")).toContainText("Who owns what in Boston");
+  await page.getByRole("tab", { name: "Query 1" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("SELECT 1");
 });
 
 test("a running query can be cancelled and the app keeps working", async ({ page }) => {

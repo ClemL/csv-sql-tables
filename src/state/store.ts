@@ -309,8 +309,11 @@ async function problem(p: PickedFile, options: ImportOptions, e: ImportProblem):
 export async function loadSample(): Promise<void> {
   await importFiles(sampleFiles().map((file) => ({ file })));
   const tab = active();
-  if (!tab.sql.trim()) setSql(tab.id, SAMPLE_SQL);
-  // Invented files have nothing to reopen.
+  const open = get().tabs.find((t) => t.sql === SAMPLE_SQL);
+  if (open) selectTab(open.id);
+  else if (!tab.sql.trim()) setSql(tab.id, SAMPLE_SQL);
+  else addTab(SAMPLE_SQL);
+  // Built-in files have nothing to reopen.
   void write("files", []);
 }
 

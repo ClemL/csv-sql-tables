@@ -8,7 +8,7 @@ save the results as new tables or CSV files.
 **Nothing leaves the device.** There is no server and no analytics. The page's Content Security Policy
 (`connect-src 'self'`) makes the browser refuse requests to any other site.
 
-![Two CSV files as tables, a query with SELECT INTO, and its result](docs/images/desktop.png)
+![Hospitals, clinics, pharmacies and owners as tables, and a query that joins them by owner](docs/images/desktop.png)
 
 ## What it does
 
@@ -25,6 +25,9 @@ save the results as new tables or CSV files.
 - **Workspace:** query tabs, history and options are kept on the device. File contents are not.
 - **Offline:** after the first visit the app works without a network, and it can be installed.
 - **Keyboard:** `F5` or `Ctrl+Enter` runs the query or the selection, `Ctrl+K` opens the command palette, `F1` lists every key.
+
+**Try it with sample data** loads four small files about Boston: hospitals, clinics, pharmacies and their owners, joined by
+`OwnerId` and ZIP code. They are public facts for a selection of sites, as of December 2026, with no patient data.
 
 Phones get the same app with the tables in a drawer:
 
