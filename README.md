@@ -3,6 +3,8 @@
 Query CSV files with T-SQL in the browser. Drop files in, each becomes a table, write SQL Server queries over them, and
 save the results as new tables or CSV files.
 
+**Open it:** https://csv-sql-tables.vercel.app
+
 **Nothing leaves the device.** There is no server and no analytics. The page's Content Security Policy
 (`connect-src 'self'`) makes the browser refuse requests to any other site.
 
@@ -95,4 +97,4 @@ laptop or phone.
 ## Hosting
 
 A static site: Vercel builds it with `vercel.json` (`npm run build`, output `dist/`). `vercel.json` carries the security
-headers, and a unit test keeps them equal to `security-headers.ts`. The first visit downloads about 14 MB compressed.
+headers, and a unit test keeps them equal to `security-headers.ts`. The first visit downloads about 12 MB compressed.

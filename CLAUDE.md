@@ -7,6 +7,8 @@ T-SQL over CSV files, entirely in the browser: Vite, React 19, TypeScript, DuckD
 
 Post these at the end of every response, so they are one click away:
 
+- **App:** https://csv-sql-tables.vercel.app
+- **Vercel project:** https://vercel.com/clem21/csv-sql-tables
 - **Repo:** https://github.com/ClemL/csv-sql-tables
 
 ## Commands
