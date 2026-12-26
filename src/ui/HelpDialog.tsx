@@ -46,6 +46,7 @@ export function HelpDialog() {
             EXCEPT and INTERSECT compare text exactly, including case. <code>=</code>, LIKE, joins, GROUP BY, DISTINCT
             and UNION ignore case.
           </li>
+          <li>Dividing by zero gives NULL instead of an error.</li>
           <li>AVG of whole numbers keeps its decimals.</li>
           <li>DATEPART(week) and DATEDIFF(week) count weeks from Monday.</li>
           <li>CONVERT to text supports styles 23, 101, 112, 120 and 121; FORMAT supports date patterns only.</li>

@@ -303,3 +303,28 @@ describe("errors speak about the T-SQL", () => {
     expect(refuse("SELECT a FROM")).toContain("Expected table name");
   });
 });
+
+describe("casting to whole numbers", () => {
+  test("cuts decimals off instead of rounding", async () => {
+    expect(
+      await run(
+        "SELECT CAST(2.7 AS int), CAST(-2.7 AS bigint), CONVERT(int, 2.7), TRY_CAST(2.7 AS smallint), CAST(7 AS tinyint)",
+      ),
+    ).toEqual([["2", "-2", "2", "2", "7"]]);
+    expect(await col("SELECT CAST(Qty / 2.0 AS int) FROM claims ORDER BY Qty")).toEqual(["1", "2", "2"]);
+    expect(await col("SELECT CAST(x AS int) FROM (SELECT COALESCE(2.7, NULL) AS x) q")).toEqual(["2"]);
+    expect(await col("SELECT CAST(CAST(9007199254740993 AS bigint) AS bigint)")).toEqual(["9007199254740993"]);
+  });
+  test("refuses text with decimals", async () => {
+    expect(await run("SELECT TRY_CAST('2.7' AS int), TRY_CONVERT(int, '2.7'), CAST(' 42 ' AS int)")).toEqual([
+      [null, null, "42"],
+    ]);
+    await expect(run("SELECT CAST('2.7' AS int)")).rejects.toThrow("not a whole number");
+  });
+  test("CONVERT cuts text as CAST does", async () => {
+    expect(await col("SELECT CONVERT(varchar(2), 'abc')")).toEqual(["ab"]);
+  });
+  test("dividing by zero gives NULL, a documented difference", async () => {
+    expect(await col("SELECT 1/0")).toEqual([null]);
+  });
+});

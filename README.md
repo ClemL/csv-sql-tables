@@ -35,6 +35,7 @@ These are not errors, so check them when results must match a server. Help in th
 - **Trailing spaces count:** `'BOB' = 'BOB '` is false. Use Trim text in a file's import options.
 - `EXCEPT` and `INTERSECT` compare text exactly, including case. `=`, `LIKE`, joins, `GROUP BY`, `DISTINCT` and `UNION` ignore case.
 - Text joined to a number with `+` gives text: `'5' + 3` is `53`, not `8`.
+- Dividing by zero gives NULL instead of an error.
 - `AVG` of whole numbers keeps its decimals.
 - `DATEPART(week)` and `DATEDIFF(week)` count weeks from Monday.
 - `CONVERT` to text supports styles 23, 101, 112, 120 and 121; `FORMAT` supports date patterns only.

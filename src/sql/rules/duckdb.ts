@@ -74,6 +74,18 @@ export function rewriteDuckdb(ast: Json): void {
           become(node, cast(cast(args[0], { data_type: "boolean" }, how), { data_type: "custom", name: "TINYINT" }));
           return;
         }
+        case "SI_WHOLE":
+          become(node, call("trunc", args[0]));
+          return;
+        case "SI_WHOLE_TEXT":
+          become(node, call("whole_text", args[0]));
+          return;
+        case "SI_WHOLE_ANY":
+        case "SI_TRY_WHOLE_ANY": {
+          const how = String(body.name).toUpperCase() === "SI_WHOLE_ANY" ? "cast" : "try_cast";
+          become(node, call("trunc", cast(args[0], { data_type: "custom", name: "DECIMAL(38, 6)" }, how)));
+          return;
+        }
         case "SI_REPLACE":
           become(node, call("regexp_replace", cast(args[0], TEXT), args[1], args[2], textLit("gi")));
           return;

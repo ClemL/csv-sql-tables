@@ -6,7 +6,7 @@
 // R3  GETDATE() is fixed for the run       (R4, APPLY, is in rules/duckdb.ts)
 // Beyond the spec, because the engine's own answer would be silently different from SQL Server's:
 // R7  comparisons NOCASE does not reach: COUNT(DISTINCT), PARTITION BY, CHARINDEX (LIKE and UNION: rules/duckdb.ts)
-// R8  varchar(n) cuts text to n; BIT is 0 or 1; LEN ignores trailing spaces; DATEADD keeps a date a date;
+// R8  varchar(n) cuts text to n; BIT is 0 or 1; int cuts decimals off; LEN ignores trailing spaces; DATEADD keeps a date a date;
 //     DATEPART(weekday) counts from 1; STRING_SPLIT is a table
 import {
   become,
@@ -187,6 +187,18 @@ export function rewriteTsql(ast: Json, context: TsqlContext): void {
           else become(v, call("LEFT", once({ [kind]: plain }), numLit(to.length)));
         } else if (/^BIT$/i.test(String((body.to as Fields).name ?? (body.to as Fields).data_type)))
           become(v, call(kind === "cast" ? "SI_BIT" : "SI_TRY_BIT", body.this));
+        else if (
+          /^(BIG|SMALL|TINY|BIG_|SMALL_|TINY_)?INT(EGER)?$/i.test(
+            String((body.to as Fields).name ?? (body.to as Fields).data_type),
+          )
+        ) {
+          // SQL Server cuts 2.7 to 2 and refuses the text '2.7'; the engine rounds both to 3.
+          const from = type(body.this);
+          const rule = from === "number" ? "SI_WHOLE" : from === "text" ? "SI_WHOLE_TEXT" : null;
+          if (rule) body.this = call(rule, body.this);
+          else if (from === "unknown")
+            body.this = call(kind === "cast" ? "SI_WHOLE_ANY" : "SI_TRY_WHOLE_ANY", body.this);
+        }
         return;
       }
       case "length": {
@@ -319,6 +331,8 @@ export function rewriteTsql(ast: Json, context: TsqlContext): void {
       return;
     }
     become(v, cast(args[1], target, castKind));
+    // What CAST does to this type applies to CONVERT as well.
+    expression(v, castKind, kindOf(v)!.body, scope);
   };
 
   visit(ast, null);
