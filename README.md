@@ -26,8 +26,15 @@ save the results as new tables or CSV files.
 - **Offline:** after the first visit the app works without a network, and it can be installed.
 - **Keyboard:** `F5` or `Ctrl+Enter` runs the query or the selection, `Ctrl+K` opens the command palette, `F1` lists every key.
 
-**Try it with sample data** loads four small files about Boston: hospitals, clinics, pharmacies and their owners, joined by
-`OwnerId` and ZIP code. They are public facts for a selection of sites, as of December 2026, with no patient data.
+**Try it with sample data** loads five small files about Boston, and the **Examples** menu opens queries over them: joins,
+window functions, a running total, `STRING_AGG`, date math and `EXCEPT`. The files hold public facts and no patient data:
+
+- `hospitals` and `clinics`: from the
+  [state's list of licensed facilities](https://www.mass.gov/info-details/find-information-about-licensed-or-certified-health-care-facilities)
+  of September 8, 2026. The hospitals are all of Boston's on that list; the clinics are a selection.
+- `pharmacies`: a selection, with NPIs that join to `npi_registry`, taken from the
+  [federal NPI registry](https://npiregistry.cms.hhs.gov) on December 26, 2026.
+- `owners`: joined to the others by `OwnerId`.
 
 Phones get the same app with the tables in a drawer:
 

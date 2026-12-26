@@ -4,12 +4,18 @@ import { BIG, cell, CLAIMS, download, DRUGS, load, menu, open, run, status, tabl
 test("the sample data loads, runs and makes a table", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Try it with sample data" }).click();
-  for (const [name, rows] of Object.entries({ owners: "14", hospitals: "11", clinics: "10", pharmacies: "17" }))
+  for (const [name, rows] of Object.entries({
+    owners: "17",
+    hospitals: "17",
+    clinics: "10",
+    pharmacies: "17",
+    npi_registry: "19",
+  }))
     await expect(table(page, name).locator(".count")).toHaveText(rows);
   await page.locator(".cm-content").focus();
   await page.keyboard.press("F5");
-  await expect(status(page)).toHaveText("14 rows");
-  await expect(table(page, "#sites").locator(".count")).toHaveText("38");
+  await expect(status(page)).toHaveText("17 rows");
+  await expect(table(page, "#sites").locator(".count")).toHaveText("44");
   await expect(cell(page, 0, 0)).toHaveText("CVS Health");
   await page.getByRole("tab", { name: /^Result 2/ }).click();
   await expect(page.getByTestId("grid")).toContainText("02135");
@@ -24,6 +30,22 @@ test("the sample query opens in a new tab when the current one has text", async 
   await expect(page.locator(".cm-content")).toContainText("Who owns what in Boston");
   await page.getByRole("tab", { name: "Query 1" }).click();
   await expect(page.locator(".cm-content")).toHaveText("SELECT 1");
+});
+
+test("the Examples menu loads the sample once and opens each query", async ({ page }) => {
+  await open(page);
+  const pick = async (name: string) => {
+    await page.getByRole("button", { name: "Examples" }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await pick("Match NPIs");
+  await expect(table(page, "npi_registry")).toBeVisible();
+  await pick("Old records");
+  await expect(page.locator(".cm-content")).toContainText("DATEDIFF");
+  await page.keyboard.press("F5");
+  await expect(status(page)).toHaveText("19 rows");
+  await expect(cell(page, 0, 3)).toHaveText("2011-10-07");
+  await expect(page.locator("[data-table]")).toHaveCount(5);
 });
 
 test("a running query can be cancelled and the app keeps working", async ({ page }) => {

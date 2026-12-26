@@ -16,6 +16,7 @@ import {
   setOption,
   useApp,
 } from "../state/store.ts";
+import { EXAMPLES } from "../state/sample.ts";
 import { THEMES } from "../state/display.ts";
 import type { Command } from "./commands.ts";
 import { written } from "./completion.ts";
@@ -112,6 +113,12 @@ export function commands(): Command[] {
     })),
     { id: "open", group: "Files", label: "Add CSV files", ...keyOf("open"), run: RUN.open },
     { id: "sample", group: "Files", label: "Load the sample data", run: () => void loadSample() },
+    ...EXAMPLES.map(({ label, sql }, i) => ({
+      id: `example-${i}`,
+      group: "Example",
+      label,
+      run: () => void loadSample(sql),
+    })),
     {
       id: "save",
       group: "Result",
