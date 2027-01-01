@@ -736,6 +736,9 @@ main {
 .result-bar [role="tab"].failed {
   color: var(--danger);
 }
+.result-bar [role="tab"].warned {
+  background: var(--banner);
+}
 .result-actions {
   display: flex;
   gap: 6px;
@@ -891,6 +894,11 @@ main {
   overflow-x: auto;
   color: var(--muted);
   border-left: 1px solid var(--border-strong);
+}
+.messages .warning p {
+  padding: 6px 10px;
+  background: var(--banner);
+  border: 1px solid var(--border-strong);
 }
 .messages .error p {
   font-size: calc(14px * var(--text-scale));

@@ -6,9 +6,11 @@ import { isObject, kindOf, nameOf, spanOf, type Fields, type Json } from "./ast.
 import { SqlError } from "./errors.ts";
 import { guardStart, guardTree } from "./guard.ts";
 import type { Polyglot, SqlOutcome } from "./polyglot.ts";
-import { rewriteDuckdb } from "./rules/duckdb.ts";
+import { checkDivisors, rewriteDuckdb } from "./rules/duckdb.ts";
 import { rewriteTsql } from "./rules/tsql.ts";
+import { findDifferences, type Differences } from "./rules/warnings.ts";
 import type { TableLookup } from "./types.ts";
+import { fillVariables, type Variables } from "./variables.ts";
 
 export interface TranslateContext {
   readonly polyglot: Polyglot;
@@ -17,12 +19,23 @@ export interface TranslateContext {
   readonly tableNames: () => readonly string[];
   /** The start of the run in local time: "2026-12-26 10:15:00.123". GETDATE() is this everywhere in the script. */
   readonly now: string;
+  readonly variables?: Variables;
+}
+
+interface Query {
+  /** The SELECT for the engine. */
+  readonly duckSql: string;
+  /** The same SELECT, failing where something is divided by 0. Absent when nothing can be. */
+  readonly checkedSql?: string;
+  readonly plusHint: boolean;
+  /** Where the result can differ from SQL Server's. */
+  readonly differences: Differences;
 }
 
 export type Translated =
-  | { readonly kind: "select"; readonly duckSql: string; readonly plusHint: boolean }
-  /** `into` as written: "#totals" or "totals". `duckSql` is the SELECT that fills it. */
-  | { readonly kind: "into"; readonly into: string; readonly duckSql: string; readonly plusHint: boolean }
+  | ({ readonly kind: "select" } & Query)
+  /** `into` as written: "#totals" or "totals". */
+  | ({ readonly kind: "into"; readonly into: string } & Query)
   | { readonly kind: "drop"; readonly names: readonly string[]; readonly ifExists: boolean; readonly duckSql: string };
 
 const MISSING_SEMICOLON = /^(SELECT|DROP|WITH)$/i;
@@ -36,11 +49,13 @@ export function translate(sql: string, context: TranslateContext): Translated {
   const ast = trees[0];
   if (trees.length !== 1 || !isObject(ast)) throw new SqlError("Separate statements with a semicolon (;) or GO.");
   guardTree(ast, sql);
+  fillVariables(ast, context.variables ?? new Map(), polyglot);
 
   const top = kindOf(ast)!;
   if (top.kind === "drop_table") return drop(top.body);
 
   const into = takeInto(ast);
+  const differences = findDifferences(ast, context.lookup);
   const rules = { ...context, plusHint: false };
   rewriteTsql(ast, rules);
   const tsql = one(polyglot.generate([ast], "tsql"));
@@ -50,9 +65,13 @@ export function translate(sql: string, context: TranslateContext): Translated {
   const duckAst = reparsed.ast as Json[];
   rewriteDuckdb(duckAst);
   const duckSql = one(polyglot.generate(duckAst, "duckdb"));
-  return into === null
-    ? { kind: "select", duckSql, plusHint: rules.plusHint }
-    : { kind: "into", into, duckSql, plusHint: rules.plusHint };
+  const query: Query = {
+    duckSql,
+    ...(checkDivisors(duckAst) ? { checkedSql: one(polyglot.generate(duckAst, "duckdb")) } : {}),
+    plusHint: rules.plusHint,
+    differences,
+  };
+  return into === null ? { kind: "select", ...query } : { kind: "into", into, ...query };
 }
 
 function one(r: SqlOutcome): string {

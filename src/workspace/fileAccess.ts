@@ -16,11 +16,17 @@ interface Pickers {
 }
 const pickers = window as unknown as Pickers;
 
-export const EXTENSIONS = [".csv", ".tsv", ".txt", ".dat"];
+export const EXTENSIONS = [".csv", ".tsv", ".txt", ".dat", ".xlsx", ".xlsm"];
 const TYPES = [
   {
-    description: "Delimited text",
-    accept: { "text/csv": [".csv"], "text/tab-separated-values": [".tsv"], "text/plain": [".txt", ".dat"] },
+    description: "Delimited text and Excel",
+    accept: {
+      "text/csv": [".csv"],
+      "text/tab-separated-values": [".tsv"],
+      "text/plain": [".txt", ".dat"],
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+      "application/vnd.ms-excel.sheet.macroEnabled.12": [".xlsm"],
+    },
   },
 ];
 

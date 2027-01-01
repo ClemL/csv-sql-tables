@@ -107,7 +107,7 @@ async function stage(db: Db, file: Blob, options: ImportOptions): Promise<Staged
 export async function importCsv(db: Db, file: Blob, options: ImportOptions): Promise<TableInfo> {
   const s = await stage(db, file, options);
   try {
-    const inferred = await inferTypes(db, s.table, s.names.length);
+    const inferred = await inferTypes(db, s.table, s.names.length, options.sheet !== undefined);
     const columns: ColumnInfo[] = [];
     const list: string[] = [];
     for (const [i, name] of s.names.entries()) {
@@ -118,8 +118,10 @@ export async function importCsv(db: Db, file: Blob, options: ImportOptions): Pro
         const format = dated ? (how.format ?? (await bestDateFormat(db, s.table, `c${i}`)).format) : undefined;
         how = { type: chosen, ...(format ? { format } : {}), note: "Type set by you." };
       }
-      list.push(`${convertSql(`c${i}`, how.type, how.format)} AS ${quoteId(name)}`);
-      columns.push({ name, type: how.type, sqlType: SQL_TYPES[how.type], ...(how.note ? { note: how.note } : {}) });
+      const value = how.float ? `TRY_CAST(c${i} AS DOUBLE)` : convertSql(`c${i}`, how.type, how.format);
+      list.push(`${value} AS ${quoteId(name)}`);
+      const sqlType = how.float ? "DOUBLE" : SQL_TYPES[how.type];
+      columns.push({ name, type: how.type, sqlType, ...(how.note ? { note: how.note } : {}) });
     }
     await db.rows(
       `CREATE OR REPLACE TABLE ${quoteId(engineName(options.tableName))} AS SELECT ${list.join(", ")} FROM ${s.table}`,

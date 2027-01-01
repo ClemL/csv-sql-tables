@@ -6,7 +6,7 @@ test("9. on a phone a file is picked, queried and downloaded", async ({ page }) 
   await page.getByRole("button", { name: "Tables", exact: true }).tap();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: "Add CSV" }).tap(),
+    page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: "Add files" }).tap(),
   ]);
   await chooser.setFiles({
     name: "claims.csv",

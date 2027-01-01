@@ -43,6 +43,8 @@ export function Results() {
   const pane = tab.pane === "translated" && !showTranslated ? "messages" : tab.pane;
   const result = typeof pane === "number" ? outcome.results[pane] : undefined;
   const failed = outcome.status === "error";
+  const warned = outcome.messages.filter((m) => m.kind === "warning").length;
+  const notes = failed ? " (error)" : warned ? ` (${warned} ${warned === 1 ? "warning" : "warnings"})` : "";
   const pick = (id: typeof pane, label: string, className?: string) => (
     <button role="tab" aria-selected={pane === id} className={className} onClick={() => setPane(id)}>
       {label}
@@ -61,7 +63,7 @@ export function Results() {
               )}
             </span>
           ))}
-          {pick("messages", failed ? "Messages (error)" : "Messages", failed ? "failed" : undefined)}
+          {pick("messages", `Messages${notes}`, failed ? "failed" : warned ? "warned" : undefined)}
           {showTranslated && pick("translated", "Translated SQL")}
         </div>
         {result && (
@@ -123,9 +125,12 @@ export function Results() {
                   </button>
                 </p>
               ) : (
-                <p>{m.text}</p>
+                <p>
+                  {m.kind === "warning" && <strong>May differ from SQL Server: </strong>}
+                  {m.text}
+                </p>
               )}
-              <pre>{m.sql.length > 600 ? `${m.sql.slice(0, 600)}…` : m.sql}</pre>
+              {m.kind !== "warning" && <pre>{m.sql.length > 600 ? `${m.sql.slice(0, 600)}…` : m.sql}</pre>}
             </li>
           ))}
         </ol>

@@ -279,7 +279,7 @@ function DropZone() {
       for (const [type, fn] of on) window.removeEventListener(type, fn, true);
     };
   }, []);
-  return over ? <div className="dropzone">Drop CSV files to load them as tables</div> : null;
+  return over ? <div className="dropzone">Drop CSV or Excel files to load them as tables</div> : null;
 }
 
 function Dialogs() {

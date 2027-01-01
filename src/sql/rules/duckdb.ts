@@ -109,6 +109,22 @@ export function rewriteDuckdb(ast: Json): void {
   });
 }
 
+/** Makes every division fail on 0, except by a constant or NULLIF(x, 0). Whether there was one to change. */
+export function checkDivisors(ast: Json): boolean {
+  let found = false;
+  walkUp(ast, (node) => {
+    const n = kindOf(node);
+    if (!n || !/^(div|int_div|mod)$/.test(n.kind)) return;
+    let by = kindOf(n.body.right);
+    while (by?.kind === "paren") by = kindOf(by.body.this);
+    if (by?.kind === "literal" && Number(by.body.value) !== 0) return;
+    if (by?.kind === "null_if" || (by?.kind === "function" && /^nullif$/i.test(String(by.body.name)))) return;
+    n.body.right = call("si_nonzero", n.body.right);
+    found = true;
+  });
+  return found;
+}
+
 function distinctUnion(node: Fields, body: Fields): void {
   const { with: ctes, order_by, limit, offset, ...rest } = body;
   const inner = {

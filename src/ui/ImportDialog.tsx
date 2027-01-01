@@ -9,6 +9,7 @@ import {
   type TypeCheck,
 } from "../engine/QueryEngine.ts";
 import { checkType, reimport, sourceOf, useApp } from "../state/store.ts";
+import { sheetsOf } from "../workspace/workbooks.ts";
 import { Dialog } from "./Dialog.tsx";
 
 const DELIMITERS: readonly [Delimiter, string][] = [
@@ -33,7 +34,23 @@ function Options({ table }: { table: TableInfo }) {
   const tables = useApp((s) => s.tables);
   const change = (patch: Partial<ImportOptions>) => setOptions((o) => ({ ...o, ...patch }));
   // Column names and types come from the file as it is loaded now; another layout has other columns.
-  const sameLayout = options.delimiter === table.imported!.delimiter && options.hasHeader === table.imported!.hasHeader;
+  const sameLayout =
+    options.delimiter === table.imported!.delimiter &&
+    options.hasHeader === table.imported!.hasHeader &&
+    options.firstRow === table.imported!.firstRow;
+  const [rows, setRows] = useState<{ top: number; last: number } | null>(null);
+  useEffect(() => {
+    if (options.sheet === undefined) return;
+    void sheetsOf(source).then((all) => {
+      const s = all.find((x) => x.name === options.sheet);
+      if (s) setRows({ top: s.top, last: s.top + s.starts.length - 1 });
+    });
+  }, [source, options.sheet]);
+  const firstRow = options.firstRow ?? rows?.top;
+  const rowError =
+    rows && !(Number.isInteger(firstRow) && firstRow! >= rows.top && firstRow! <= rows.last)
+      ? `The first row is between ${rows.top} and ${rows.last}.`
+      : null;
   const nameError = !/^[A-Za-z_][A-Za-z0-9_]*$/.test(options.tableName)
     ? "Use letters, digits and _, starting with a letter or _."
     : tables.some((t) => t !== table && sameTable(t.name, options.tableName))
@@ -46,7 +63,11 @@ function Options({ table }: { table: TableInfo }) {
     await reimport(table, sameLayout && typeOverrides ? { ...rest, typeOverrides } : rest);
   };
   return (
-    <Dialog title={`Import options: ${source.name}`} onClose={close} className="wide">
+    <Dialog
+      title={`Import options: ${source.name}${options.sheet === undefined ? "" : `, ${options.sheet}`}`}
+      onClose={close}
+      className="wide"
+    >
       <div className="fields">
         <label>
           <span>Table name</span>
@@ -57,30 +78,52 @@ function Options({ table }: { table: TableInfo }) {
             onChange={(e) => change({ tableName: e.target.value })}
           />
         </label>
-        <label>
-          <span>Delimiter</span>
-          <select value={options.delimiter} onChange={(e) => change({ delimiter: e.target.value as Delimiter })}>
-            {DELIMITERS.map(([d, name]) => (
-              <option key={d} value={d}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Encoding</span>
-          <select
-            value={options.encoding ?? "utf-8"}
-            onChange={(e) => change({ encoding: e.target.value as Encoding })}
-          >
-            <option value="utf-8">UTF-8</option>
-            <option value="windows-1252">Windows-1252</option>
-          </select>
-        </label>
+        {options.sheet !== undefined ? (
+          <label>
+            <span>Table starts at row</span>
+            <input
+              type="number"
+              min={rows?.top}
+              max={rows?.last}
+              value={Number.isNaN(firstRow) ? "" : (firstRow ?? "")}
+              aria-invalid={rowError !== null}
+              aria-describedby={rowError ? "row-error" : undefined}
+              onChange={(e) => change({ firstRow: e.target.valueAsNumber })}
+            />
+          </label>
+        ) : (
+          <>
+            <label>
+              <span>Delimiter</span>
+              <select value={options.delimiter} onChange={(e) => change({ delimiter: e.target.value as Delimiter })}>
+                {DELIMITERS.map(([d, name]) => (
+                  <option key={d} value={d}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Encoding</span>
+              <select
+                value={options.encoding ?? "utf-8"}
+                onChange={(e) => change({ encoding: e.target.value as Encoding })}
+              >
+                <option value="utf-8">UTF-8</option>
+                <option value="windows-1252">Windows-1252</option>
+              </select>
+            </label>
+          </>
+        )}
       </div>
       {nameError && (
         <p id="name-error" className="error">
           {nameError}
+        </p>
+      )}
+      {rowError && (
+        <p id="row-error" className="error">
+          {rowError}
         </p>
       )}
       <label className="check">
@@ -115,7 +158,11 @@ function Options({ table }: { table: TableInfo }) {
       )}
       <div className="buttons">
         <button onClick={close}>Cancel</button>
-        <button className="primary" disabled={busy || nameError !== null} onClick={() => void apply()}>
+        <button
+          className="primary"
+          disabled={busy || nameError !== null || rowError !== null}
+          onClick={() => void apply()}
+        >
           Read the file again
         </button>
       </div>

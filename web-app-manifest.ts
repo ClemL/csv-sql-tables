@@ -4,7 +4,7 @@ export const WEB_APP_MANIFEST: Partial<ManifestOptions> = {
   id: "/",
   name: "SelectInto",
   short_name: "SelectInto",
-  description: "Query CSV files with T-SQL. Everything stays on this device.",
+  description: "Query CSV and Excel files with T-SQL. Everything stays on this device.",
   start_url: "/",
   scope: "/",
   display: "standalone",
@@ -19,7 +19,13 @@ export const WEB_APP_MANIFEST: Partial<ManifestOptions> = {
   file_handlers: [
     {
       action: "/",
-      accept: { "text/csv": [".csv"], "text/tab-separated-values": [".tsv"], "text/plain": [".txt", ".dat"] },
+      accept: {
+        "text/csv": [".csv"],
+        "text/tab-separated-values": [".tsv"],
+        "text/plain": [".txt", ".dat"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel.sheet.macroEnabled.12": [".xlsm"],
+      },
     },
   ],
   launch_handler: { client_mode: "focus-existing" },

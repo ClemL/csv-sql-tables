@@ -40,6 +40,10 @@ export interface ImportOptions {
   readonly trimText?: boolean;
   /** By column name: { NDC: "text" }. */
   readonly typeOverrides?: Readonly<Record<string, ColumnType>>;
+  /** For an Excel workbook: the sheet, which reaches the engine as a CSV. */
+  readonly sheet?: string;
+  /** The Excel row the table starts at, when there are titles above it. Omitted: the first row with a value. */
+  readonly firstRow?: number;
   /** Load the file without its malformed rows. Default false: they stop the import with an ImportProblem. */
   readonly skipBadRows?: boolean;
 }

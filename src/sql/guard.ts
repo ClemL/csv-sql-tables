@@ -1,12 +1,12 @@
 // What may run. The app is a query tool over the loaded tables, so only SELECT and DROP TABLE pass; everything that
 // writes, configures the engine or reads files is refused by name before anything is translated. The engine has no
 // files or network to reach in the browser either (the Content-Security-Policy sees to that); this is the first lock.
-import { isObject, kindOf, nameOf, spanOf, type Fields, type Json } from "./ast.ts";
+import { isObject, kindOf, type Fields, type Json } from "./ast.ts";
 import { SqlError } from "./errors.ts";
 import { withoutComments } from "./splitBatches.ts";
 
 const NO_WRITES = "Only SELECT, SELECT INTO and DROP TABLE run here; the loaded files are never changed.";
-const NO_FILES = "Queries can only read the tables in the list. Add files with Add CSV.";
+const NO_FILES = "Queries can only read the tables in the list. Load more with Add files.";
 
 const REFUSED: Readonly<Record<string, string>> = {
   UPDATE: `UPDATE is not supported. ${NO_WRITES} To change values, SELECT the new values INTO another table.`,
@@ -16,8 +16,8 @@ const REFUSED: Readonly<Record<string, string>> = {
   TRUNCATE: `TRUNCATE is not supported. ${NO_WRITES}`,
   CREATE: `CREATE is not supported. Use SELECT ... INTO #name to make a table.`,
   ALTER: `ALTER is not supported. ${NO_WRITES}`,
-  DECLARE: "Variables (DECLARE) are not supported. Write the value into the query.",
-  SET: "SET is not supported. Write the value into the query.",
+  DECLARE: "DECLARE cannot be used here.",
+  SET: "SET cannot be used here.",
   EXEC: "Stored procedures (EXEC) are not supported.",
   EXECUTE: "Stored procedures (EXECUTE) are not supported.",
   IF: "IF is not supported. Use CASE inside a SELECT, or DROP TABLE IF EXISTS.",
@@ -64,7 +64,7 @@ const TABLE_FUNCTIONS = new Set(["STRING_SPLIT", "GENERATE_SERIES", "RANGE", "UN
 const UNSUPPORTED_KINDS: Readonly<Record<string, string>> = {
   pivot: "PIVOT is not supported. Use SUM(CASE WHEN ... THEN ... END) for each column.",
   unpivot: "UNPIVOT is not supported. Use CROSS APPLY (VALUES (...), (...)) v(name, value).",
-  parameter: "Variables (@name) are not supported. Write the value into the query.",
+  parameter: "Server variables such as @@ROWCOUNT are not supported.",
   command: "This statement is not supported. " + NO_WRITES,
 };
 
@@ -107,8 +107,6 @@ function check(kind: string, body: Fields): void {
     const name = String(body.name);
     if (FILE_FUNCTION.test(name)) throw new SqlError(`${name.toUpperCase()} is not allowed. ${NO_FILES}`);
   } else if (/^read_|_scan$/.test(kind)) throw new SqlError(`${kind.toUpperCase()} is not allowed. ${NO_FILES}`);
-  if (kind === "column" && nameOf(body.name)?.startsWith("@"))
-    throw new SqlError("Variables (@name) are not supported. Write the value into the query.", spanOf(body.name));
 }
 
 function checkSource(v: Json): void {

@@ -1,6 +1,6 @@
 # Getting started with SelectInto
 
-SelectInto runs SQL Server queries over CSV files, in the browser. **No file is uploaded**: there is no server, and the
+SelectInto runs SQL Server queries over CSV and Excel files, in the browser. **No file is uploaded**: there is no server, and the
 browser blocks the page from contacting any other site.
 
 ![Four tables, and a query that joins them by owner](images/desktop.png)
@@ -34,7 +34,7 @@ same.
 
 ## Your first query
 
-1. **Add files**: drop CSV files on the page, or press **Ctrl+O**. Each becomes a table named after its file. With no file
+1. **Add files**: drop CSV or Excel files on the page, or press **Ctrl+O**. Each becomes a table named after its file. With no file
    to hand, press **Try it with sample data**.
 2. **Write a query**: `SELECT TOP 100 * FROM claims`. **Ctrl+Space** suggests tables and columns, and the **Examples** menu
    has queries to start from.
@@ -43,6 +43,9 @@ same.
 
 A result table lives until the page closes, so save what you need. Your query text, history and saved queries are kept on
 this device; file contents are not.
+
+**Profile columns**, in the **⋯** menu of a table, shows what a new file holds before you query it: blanks, distinct values,
+range and most common values.
 
 ## Find any action
 
@@ -57,5 +60,5 @@ button size. They apply at once and stay on this device.
 
 ## Before you compare results with SQL Server
 
-A few things differ, such as trailing spaces and dividing by zero. Read
+A few things differ, such as trailing spaces and dividing by zero. When one affects your query, the **Messages** tab says so. Read
 [Differences from SQL Server](../README.md#differences-from-sql-server) first; **Help** in the app has the same list.

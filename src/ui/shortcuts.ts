@@ -9,6 +9,7 @@ import {
   loadSample,
   openDialog,
   openQuery,
+  profileTable,
   resetDisplay,
   restartEngine,
   saveQuery,
@@ -22,7 +23,7 @@ import {
 import { EXAMPLES } from "../state/sample.ts";
 import { DISPLAY, DISPLAY_KEYS } from "../state/display.ts";
 import type { Command } from "./commands.ts";
-import { written } from "./completion.ts";
+import { written } from "../sql/names.ts";
 import { focusEditor, insertText, runEditor, toggleEditorComment } from "./Editor.tsx";
 import { allKeysLabel, listenForHotkeys, STANDARD, type Binding } from "./hotkeys.ts";
 import { copyAs } from "./Results.tsx";
@@ -128,7 +129,7 @@ export function commands(): Command[] {
       label,
       run: () => insertText(sql),
     })),
-    { id: "open", group: "Files", label: "Add CSV files", ...keyOf("open"), run: RUN.open },
+    { id: "open", group: "Files", label: "Add CSV or Excel files", ...keyOf("open"), run: RUN.open },
     { id: "sample", group: "Files", label: "Load the sample data", run: () => void loadSample() },
     ...EXAMPLES.map(({ label, sql }, i) => ({
       id: `example-${i}`,
@@ -169,6 +170,12 @@ export function commands(): Command[] {
     },
     { id: "copy-md", group: "Result", label: "Copy as Markdown", disabled: !result, run: () => copyAs("markdown") },
     { id: "copy-in", group: "Result", label: "Copy as an IN (…) list", disabled: !result, run: () => copyAs("in") },
+    ...s.tables.map((t) => ({
+      id: `profile-${t.name}`,
+      group: "Table",
+      label: `Profile the columns of ${t.name}`,
+      run: () => profileTable(t),
+    })),
     ...s.tables.map((t) => ({
       id: `save-${t.name}`,
       group: "Table",

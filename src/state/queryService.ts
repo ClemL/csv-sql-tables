@@ -2,6 +2,7 @@
 import {
   engineName,
   QueryCancelled,
+  quoteId,
   sameTable,
   type QueryEngine,
   type ResultSet,
@@ -10,7 +11,9 @@ import {
 import { explain, SqlError } from "../sql/errors.ts";
 import type { Polyglot } from "../sql/polyglot.ts";
 import { splitBatches } from "../sql/splitBatches.ts";
-import { translate, type TranslateContext } from "../sql/translate.ts";
+import { DIVIDED_BY_ZERO, trailingSpaces, type Compared } from "../sql/rules/warnings.ts";
+import { translate, type TranslateContext, type Translated } from "../sql/translate.ts";
+import { assignmentQuery, readAssignments, type Variable } from "../sql/variables.ts";
 
 export const MAX_ROWS = 10_000;
 
@@ -20,7 +23,8 @@ export interface QueryResult {
   readonly set: ResultSet;
 }
 export interface Message {
-  readonly kind: "info" | "error";
+  /** A warning: the statement worked, but SQL Server can give another result. */
+  readonly kind: "info" | "warning" | "error";
   readonly text: string;
   /** The statement as written. */
   readonly sql: string;
@@ -60,6 +64,59 @@ export function whyNotInto(name: string, tables: readonly TableInfo[]): string |
 
 const rowsText = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"}`;
 
+/** Remembers for each table which columns have values ending in spaces; a changed table is a new object. */
+const spaced = new WeakMap<TableInfo, Map<string, boolean>>();
+
+/** Of the compared columns, those where trailing spaces make a difference, as table.column. */
+async function endingInSpaces(
+  compared: readonly Compared[],
+  tables: readonly TableInfo[],
+  engine: QueryEngine,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const found: string[] = [];
+  for (const t of tables) {
+    const columns = compared.filter((c) => sameTable(c.table, t.name)).map((c) => c.column);
+    const known = spaced.get(t) ?? new Map<string, boolean>();
+    spaced.set(t, known);
+    const ask = columns.filter((c) => !known.has(c));
+    if (ask.length) {
+      const from = quoteId(engineName(t.name));
+      const tests = ask.map(
+        (c) => `CASE WHEN EXISTS (SELECT 1 FROM ${from} WHERE suffix(${quoteId(c)}, ' ')) THEN 1 ELSE 0 END`,
+      );
+      const { rows } = await engine.run(`SELECT ${tests.join(", ")}`, 1, signal);
+      ask.forEach((c, i) => known.set(c, rows[0]?.[i] === "1"));
+    }
+    found.push(...columns.filter((c) => known.get(c)).map((c) => `${t.name}.${c}`));
+  }
+  return found;
+}
+
+/**
+ * Runs a translated query and says where its result may differ from SQL Server's. The version that fails on a division
+ * by 0 goes first; the plain one, which gives NULL there, only if it did.
+ */
+async function runNoting<T>(
+  q: Extract<Translated, { duckSql: string; differences: unknown }>,
+  tables: readonly TableInfo[],
+  engine: QueryEngine,
+  signal: AbortSignal,
+  job: (sql: string) => Promise<T>,
+): Promise<{ made: T; warnings: string[] }> {
+  const spaces = await endingInSpaces(q.differences.compared, tables, engine, signal);
+  const warnings = [...q.differences.warnings, ...(spaces.length ? [trailingSpaces(spaces)] : [])];
+  if (q.checkedSql)
+    try {
+      return { made: await job(q.checkedSql), warnings };
+    } catch (e) {
+      if (e instanceof QueryCancelled) throw e;
+      // Any other failure is reported from the plain query, whose text the error should be about.
+      if (e instanceof Error && e.message.includes("SI_DIVIDED_BY_ZERO")) warnings.push(DIVIDED_BY_ZERO);
+    }
+  return { made: await job(q.duckSql), warnings };
+}
+
 export async function runScript(
   script: string,
   {
@@ -82,7 +139,16 @@ export async function runScript(
     ...(errorAt ? { errorAt } : {}),
   });
 
-  for (const { sql, start } of splitBatches(script)) {
+  const warn = (sql: string, texts: readonly string[]) => {
+    for (const text of texts)
+      if (!messages.some((m) => m.kind === "warning" && m.text === text)) messages.push({ kind: "warning", sql, text });
+  };
+  const variables = new Map<string, Variable>();
+  let inBatch = 0;
+
+  for (const { sql, start, batch } of splitBatches(script)) {
+    if (batch !== inBatch) variables.clear();
+    inBatch = batch;
     let plusHint = false;
     try {
       if (signal.aborted) throw new QueryCancelled();
@@ -92,7 +158,42 @@ export async function runScript(
         lookup: (name) => tables.find((t) => sameTable(t.name, name))?.columns ?? null,
         tableNames: () => tables.map((t) => t.name),
         now: localTimestamp(now),
+        variables,
       };
+      const assignments = readAssignments(sql);
+      if (assignments) {
+        for (const a of assignments) {
+          const old = variables.get(a.name.toLowerCase());
+          const at = { start: a.start, end: a.end };
+          if (a.type && old) throw new SqlError(`${a.name} is already declared. Use SET to change it.`, at);
+          if (!a.type && !old)
+            throw new SqlError(`${a.name} is not declared. Add DECLARE ${a.name} type above this line.`, at);
+          const type = a.type ?? old!.type;
+          let value: string | null = null;
+          if (a.expression !== null) {
+            const q = assignmentQuery(a, type);
+            try {
+              const t = translate(q.sql, context);
+              if (t.kind !== "select") throw new SqlError("A variable needs a value, not a statement.");
+              const { made, warnings } = await runNoting(t, tables, engine, signal, (duck) =>
+                engine.run(duck, 1, signal),
+              );
+              value = made.rows[0]?.[0] ?? null;
+              warn(sql, warnings);
+            } catch (e) {
+              if (e instanceof QueryCancelled) throw e;
+              const error = e instanceof SqlError ? e : explain(e instanceof Error ? e.message : String(e), q.sql);
+              throw new SqlError(
+                error.message,
+                error.start === undefined ? at : { start: q.place(error.start), end: q.place(error.end!) },
+              );
+            }
+            messages.push({ kind: "info", sql, text: `${a.name} is ${value === null ? "NULL" : value}.` });
+          }
+          variables.set(a.name.toLowerCase(), { name: a.name, type, value });
+        }
+        continue;
+      }
       const t = translate(sql, context);
       if (t.kind === "drop") {
         translated.push(t.duckSql);
@@ -115,12 +216,17 @@ export async function runScript(
         const why = whyNotInto(t.into, tables);
         if (why) throw new SqlError(why);
         translated.push(`CREATE OR REPLACE TABLE "${engineName(t.into)}" AS\n${t.duckSql}`);
-        const made = await engine.createTable(t.into, t.duckSql, signal);
+        const { made, warnings } = await runNoting(t, tables, engine, signal, (duck) =>
+          engine.createTable(t.into, duck, signal),
+        );
         messages.push({ kind: "info", sql, text: `${rowsText(made.rowCount)} into ${made.name}.` });
+        warn(sql, warnings);
       } else {
         plusHint = t.plusHint;
         translated.push(t.duckSql);
-        const set = await engine.run(t.duckSql, MAX_ROWS, signal);
+        const { made: set, warnings } = await runNoting(t, tables, engine, signal, (duck) =>
+          engine.run(duck, MAX_ROWS, signal),
+        );
         results.push({ sql, duckSql: t.duckSql, set });
         messages.push({
           kind: "info",
@@ -129,6 +235,7 @@ export async function runScript(
             ? `More than ${rowsText(MAX_ROWS)}; the grid shows the first ${MAX_ROWS.toLocaleString("en-US")}. Exports contain all of them.`
             : `${rowsText(set.rows.length)}.`,
         });
+        warn(sql, warnings);
       }
     } catch (e) {
       if (e instanceof QueryCancelled) {
