@@ -13,8 +13,11 @@ import {
   type SortBy,
   type TableInfo,
 } from "../engine/QueryEngine.ts";
+import { written } from "../sql/names.ts";
+import { profileSql } from "../sql/profile.ts";
 import { explain } from "../sql/errors.ts";
 import { chooseTarget, EXTENSIONS, pickFiles, reopen, type PickedFile } from "../workspace/fileAccess.ts";
+import { csvOf, isWorkbook, sheetsOf } from "../workspace/workbooks.ts";
 import {
   clearWorkspace,
   DEFAULT_OPTIONS,
@@ -251,28 +254,86 @@ export async function importFiles(picked: readonly PickedFile[], saved?: readonl
   if (refused.length)
     notify(
       "error",
-      `Only ${EXTENSIONS.join(", ")} files can be loaded: ${refused.map((p) => p.file.name).join(", ")}.`,
+      `Only ${EXTENSIONS.join(", ")} files can be loaded: ${refused.map((p) => p.file.name).join(", ")}.` +
+        (refused.some((p) => /\.xls[bt]?$/i.test(p.file.name)) ? " Save older Excel files as .xlsx first." : ""),
     );
   if (!usable.length) return;
   set((s) => ({ loading: [...s.loading, ...usable.map((p) => p.file.name)], lastFiles: [] }));
   let done = 0;
+  const reopened = new Set<string>();
   for (const p of usable) {
-    const before = saved?.find((s) => s.fileName === p.file.name);
-    const taken = get().tables.map((t) => t.name);
-    const options =
-      before && !taken.some((t) => sameTable(t, before.options.tableName))
-        ? before.options
-        : { ...before?.options, tableName: tableNameFor(p.file.name, taken) };
-    if (await importOne(p, options)) done++;
+    const known = saved?.filter((s) => s.fileName === p.file.name).map((s) => s.options) ?? [];
+    // A workbook was one entry per sheet, so its entries come back together, once.
+    const again = known.length > 0 && isWorkbook(p.file) && reopened.has(p.file.name);
+    reopened.add(p.file.name);
+    const parts = !isWorkbook(p.file) ? [known[0]] : again ? [] : known.length ? known : await sheetsToLoad(p.file);
+    for (const before of parts) {
+      const taken = get().tables.map((t) => t.name);
+      const options =
+        before?.tableName && !taken.some((t) => sameTable(t, before.tableName!))
+          ? { ...before, tableName: before.tableName }
+          : { ...before, tableName: tableNameFor(before?.tableName ?? p.file.name, taken) };
+      if (await importOne(p, options)) done++;
+    }
     set((s) => ({ loading: s.loading.toSpliced(s.loading.indexOf(p.file.name), 1) }));
   }
-  if (done) notify("info", done === 1 ? "1 file loaded." : `${done} files loaded.`);
+  // A workbook can become several tables.
+  const what = usable.some((p) => isWorkbook(p.file)) ? "table" : "file";
+  if (done) notify("info", done === 1 ? `1 ${what} loaded.` : `${done} ${what}s loaded.`);
+}
+
+/** Which sheets of a workbook become tables, and from which row. */
+async function sheetsToLoad(file: File): Promise<Partial<ImportOptions>[]> {
+  let sheets: Awaited<ReturnType<typeof sheetsOf>>;
+  try {
+    sheets = await sheetsOf(file);
+  } catch (e) {
+    notify("error", `${file.name}: ${messageOf(e)}`);
+    return [];
+  }
+  const shown = sheets.filter((s) => !s.hidden);
+  const hidden = sheets.filter((s) => s.hidden).map((s) => s.name);
+  if (!shown.length) notify("error", `${file.name}: no visible sheet has any data.`);
+  if (hidden.length)
+    notify(
+      "info",
+      `${file.name}: hidden ${hidden.length === 1 ? "sheet" : "sheets"} not loaded: ${hidden.join(", ")}.`,
+    );
+  const out: Partial<ImportOptions>[] = [];
+  for (const s of shown) {
+    if (s.uncalculated)
+      notify(
+        "error",
+        `${file.name}, ${s.name}: ${s.uncalculated.toLocaleString("en-US")} formulas have no saved result and are empty here. Open and save the file in Excel first.`,
+      );
+    let firstRow: number | undefined;
+    if (s.header) {
+      const { choice } = await ask({
+        title: `${file.name}: does ${s.name} start at row ${s.header}?`,
+        text: `Row ${s.header} looks like the column names, with a title above it. Starting there leaves out the rows above. You can change this later in Import options.`,
+        choices: [
+          { id: "header", label: `Start at row ${s.header}` },
+          { id: "top", label: `Start at row ${s.top}` },
+        ],
+      });
+      if (!choice) continue;
+      if (choice === "header") firstRow = s.header;
+    }
+    // Only a workbook with several sheets needs their names.
+    const base = file.name.replace(/\.[^.]*$/, "");
+    out.push({
+      sheet: s.name,
+      tableName: tableNameFor(`${shown.length > 1 ? `${base}_${s.name}` : base}.csv`, []),
+      ...(firstRow ? { firstRow } : {}),
+    });
+  }
+  return out;
 }
 
 /** One file into one table, asking about what it cannot decide. False when the user stopped or it failed. */
 async function importOne(p: PickedFile, options: ImportOptions): Promise<boolean> {
   try {
-    await engine.importCsv(p.file, options);
+    await engine.importCsv(await csvOf(p.file, options), options);
     sources.set(sourceKey(options.tableName), p);
     await changed();
     saveFiles();
@@ -347,7 +408,7 @@ export async function reopenLast(): Promise<void> {
   const { choice } = await ask({
     title: "Pick these files again",
     text: "The browser no longer gives access to them:",
-    detail: missing.join("\n"),
+    detail: [...new Set(missing)].join("\n"),
     choices: [{ id: "pick", label: "Choose files" }],
   });
   if (choice) await importFiles(await pickFiles(), files);
@@ -378,7 +439,8 @@ export async function reimport(table: TableInfo, options: ImportOptions): Promis
 const sameRows = (a: ImportOptions | undefined, b: ImportOptions) =>
   a?.skipBadRows === true && a.delimiter === b.delimiter && a.hasHeader === b.hasHeader && a.encoding === b.encoding;
 
-export const checkType: typeof engine.checkType = (...args) => engine.checkType(...args);
+export const checkType: typeof engine.checkType = async (file, options, ...rest) =>
+  engine.checkType(await csvOf(file, options), options, ...rest);
 
 export async function dropTable(t: TableInfo): Promise<void> {
   if (t.origin === "derived" && !t.saved) {
@@ -394,6 +456,14 @@ export async function dropTable(t: TableInfo): Promise<void> {
   await changed();
   saveFiles();
   if (t.origin === "file") notify("info", `${t.name} removed from the app. The file is unchanged.`);
+}
+
+/** Runs a query, in a tab of its own, that describes every column of a table. */
+export function profileTable(t: TableInfo): void {
+  const sql = profileSql(t, written);
+  openQuery(sql, `Profile of ${t.name}`);
+  set({ drawer: false });
+  void run(sql);
 }
 
 /* ------------------------------------------------------------ tabs */

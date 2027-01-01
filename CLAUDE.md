@@ -1,6 +1,6 @@
 # SelectInto (csv-sql-tables)
 
-T-SQL over CSV files, entirely in the browser: Vite, React 19, TypeScript, DuckDB-Wasm, `@polyglot-sql/sdk`, CodeMirror 6.
+T-SQL over CSV and Excel files, entirely in the browser: Vite, React 19, TypeScript, DuckDB-Wasm, `@polyglot-sql/sdk`, CodeMirror 6.
 `SPEC.md` is the specification, `README.md` the feature reference and the list of differences from both the spec and SQL Server.
 
 ## Links
@@ -40,6 +40,7 @@ Post these at the end of every response, so they are one click away:
 - **Unsupported T-SQL is refused by name**, never passed through to fail oddly or to give a wrong answer. A new function
   needs a row in `tests/sql/compatibility.test.ts` that runs it, and a difference from SQL Server goes in `README.md` and
   `src/ui/HelpDialog.tsx`.
+- A silent difference from SQL Server also gets a warning in `src/sql/rules/warnings.ts`, only where it really applies.
 - UI code reaches the engine only through `QueryEngine` (`src/engine/QueryEngine.ts`), so native DuckDB could replace it.
 - Every new action is also in `commands()` in `src/ui/shortcuts.ts`. A new menu, dialog or panel calls
   `useBackToClose(open, close)`.

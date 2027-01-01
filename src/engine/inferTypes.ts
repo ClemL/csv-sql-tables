@@ -8,6 +8,12 @@ const BIGINT = "0|-?[1-9][0-9]{0,14}";
 // Up to 14 digits before the point and 4 after: what DECIMAL(18,4) holds. No leading zeros, as for whole numbers.
 const DECIMAL = "-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?|-?\\.[0-9]{1,4}";
 
+// A number cell in Excel can have more decimals than that, and is a floating-point number already. Fifteen digits is
+// what both hold exactly, so nothing is lost.
+const FLOAT = "-?(0|[1-9][0-9]{0,14})(\\.[0-9]+)?";
+const isFloat = (c: string) =>
+  `(${matches(c, FLOAT)} AND length(ltrim(regexp_replace(${c}, '[^0-9]', '', 'g'), '0')) <= 15)`;
+
 interface DateFormat {
   readonly format: string;
   readonly regex: string;
@@ -51,6 +57,8 @@ export interface Inferred {
   /** For dates: the strptime format every value follows. */
   readonly format?: string;
   readonly note?: string;
+  /** A number with more than four decimals, from an Excel sheet. */
+  readonly float?: boolean;
 }
 
 const matches = (col: string, regex: string) => `regexp_full_match(${col}, ${quoteText(regex)})`;
@@ -68,7 +76,7 @@ async function countAll(db: Db, table: string, tests: readonly (readonly [string
 }
 
 /** The type of each column c0..cN of a table of text. */
-export async function inferTypes(db: Db, table: string, width: number): Promise<Inferred[]> {
+export async function inferTypes(db: Db, table: string, width: number, fromExcel = false): Promise<Inferred[]> {
   const cols = Array.from({ length: width }, (_, i) => `c${i}`);
   const DATE_LIKE = "\\d{1,4}[-/]\\d{1,2}[-/]\\d{1,4}([ T].*)?";
   const basic = (c: string) =>
@@ -77,12 +85,13 @@ export async function inferTypes(db: Db, table: string, width: number): Promise<
       [`${c}_i`, matches(c, BIGINT)],
       [`${c}_d`, matches(c, DECIMAL)],
       [`${c}_t`, matches(c, DATE_LIKE)],
+      ...(fromExcel ? ([[`${c}_x`, isFloat(c)]] as const) : []),
     ] as const;
   const early = await countAll(db, table, cols.flatMap(basic), EARLY_ROWS);
   // A column whose first rows already break every rule cannot be promoted; skip its full check.
   const open = cols.filter((c) => {
     const n = count(early[`${c}_n`]);
-    return [`${c}_i`, `${c}_d`, `${c}_t`].some((k) => count(early[k]) === n);
+    return [`${c}_i`, `${c}_d`, `${c}_t`, ...(fromExcel ? [`${c}_x`] : [])].some((k) => count(early[k]) === n);
   });
   const full = await countAll(db, table, open.flatMap(basic));
   const dated = open.filter((c) => count(full[`${c}_n`]) > 0 && count(full[`${c}_t`]) === count(full[`${c}_n`]));
@@ -99,6 +108,8 @@ export async function inferTypes(db: Db, table: string, width: number): Promise<
     if (!open.includes(c) || n === 0) return { type: "text" };
     if (count(full[`${c}_i`]) === n) return { type: "bigint" };
     if (count(full[`${c}_d`]) === n) return { type: "decimal" };
+    if (fromExcel && count(full[`${c}_x`]) === n)
+      return { type: "decimal", float: true, note: "Has more than four decimals, so it is kept as Excel stores it." };
     if (!dated.includes(c)) return { type: "text" };
     const fits = DATE_FORMATS.filter((_, k) => count(dates[`${c}_f${k}`]) === n);
     const best = fits[0];

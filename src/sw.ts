@@ -21,6 +21,13 @@ const keyOf = (e: Entry) => {
 const keys = new Map(entries.map((e) => [new URL(e.url, scope).href, keyOf(e)]));
 const shell = keys.get(new URL("index.html", scope).href);
 
+async function keep(cache: Cache, key: string, e: Entry, mode: RequestCache): Promise<void> {
+  const res = await fetch(new URL(e.url, scope), { cache: mode });
+  if (!res.ok) throw new Error(`Could not cache ${e.url}: ${res.status}`);
+  // A redirected response cannot answer a navigation, so it is copied into a plain one.
+  await cache.put(key, res.redirected ? new Response(await res.blob(), { headers: res.headers }) : res);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -29,11 +36,9 @@ self.addEventListener("install", (event) => {
       for (const e of entries) {
         const key = keyOf(e);
         if (have.has(key)) continue;
-        // Hashed files may come from the browser's cache: the page has just downloaded the large ones.
-        const res = await fetch(new URL(e.url, scope), e.revision ? { cache: "reload" } : {});
-        if (!res.ok) throw new Error(`Could not cache ${e.url}: ${res.status}`);
-        // A redirected response cannot answer a navigation, so it is copied into a plain one.
-        await cache.put(key, res.redirected ? new Response(await res.blob(), { headers: res.headers }) : res);
+        // Hashed files may come from the browser's cache: the page has just downloaded the large ones. While the page is
+        // still writing one there, reading it can fail, which would cancel the whole installation, so it is fetched again.
+        await keep(cache, key, e, e.revision ? "reload" : "default").catch(() => keep(cache, key, e, "no-store"));
       }
     })(),
   );

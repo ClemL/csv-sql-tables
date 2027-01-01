@@ -20,6 +20,9 @@ export interface Scope {
 export type TableLookup = (name: string) => readonly { name: string; type: ColumnType }[] | null;
 
 const key = (name: string) => name.toLowerCase();
+/** Which columns of a source are whole numbers, and which loaded table it is. */
+const wholeOf = new WeakMap<Columns, ReadonlySet<string>>();
+const tableOf = new WeakMap<Columns, { table: string; names: ReadonlyMap<string, string> }>();
 export const fromColumnType = (t: ColumnType): SqlType => (t === "bigint" || t === "decimal" ? "number" : t);
 
 const TEXT_FUNCTIONS = new Set(
@@ -69,19 +72,82 @@ export function dataType(to: Json): { type: SqlType; length: number | null } {
   return { type: "unknown", length: null };
 }
 
-function columnType(name: string, table: string | null, scope: Scope): SqlType {
+/** The columns of the source a column comes from, or null when that is not known. */
+function ownerOf(name: string, table: string | null, scope: Scope): Columns | null {
   for (let s: Scope | null = scope; s; s = s.parent) {
     let blind = false;
     for (const source of s.sources) {
       if (table !== null && key(source.alias) !== key(table)) continue;
-      const hit = source.columns?.get(key(name));
-      if (hit) return hit;
+      if (source.columns?.has(key(name))) return source.columns;
       if (!source.columns) blind = true;
     }
     // A source with unknown columns may own the name, so an outer match would be a guess.
-    if (blind) return "unknown";
+    if (blind) return null;
   }
-  return "unknown";
+  return null;
+}
+const owner = (body: Fields, scope: Scope) => ownerOf(nameOf(body.name) ?? "", nameOf(body.table), scope);
+
+/** The loaded table and column behind a column expression. */
+export function baseColumn(v: Json, scope: Scope): { table: string; column: string } | null {
+  const n = kindOf(v);
+  if (n?.kind !== "column") return null;
+  const cols = owner(n.body, scope);
+  const base = cols && tableOf.get(cols);
+  const column = base?.names.get(key(nameOf(n.body.name) ?? ""));
+  return column === undefined ? null : { table: base!.table, column };
+}
+
+/** Whether SQL Server would hold an expression as a whole number. False when unsure. */
+export function isWhole(v: Json, scope: Scope): boolean {
+  const n = kindOf(v);
+  if (!n) return false;
+  const { kind, body } = n;
+  const of = (x: Json) => isWhole(x, scope);
+  switch (kind) {
+    case "literal":
+      return /^\d+$/.test(String(body.value)) && body.literal_type === "number";
+    case "column": {
+      const cols = owner(body, scope);
+      return cols !== null && wholeOf.get(cols)?.has(key(nameOf(body.name) ?? "")) === true;
+    }
+    case "cast":
+    case "try_cast": {
+      const to = body.to as Fields;
+      return /^(BIG|SMALL|TINY)?_?INT(EGER)?$/i.test(String(to.data_type === "custom" ? to.name : to.data_type));
+    }
+    case "paren":
+    case "alias":
+    case "neg":
+    case "min":
+    case "max":
+    case "sum":
+    case "window_function":
+      return of(body.this);
+    case "add":
+    case "sub":
+    case "mul":
+    case "div":
+    case "mod":
+      return of(body.left) && of(body.right);
+    case "case": {
+      const results = ((body.whens as Json[][] | undefined) ?? []).map((w) => w[1]);
+      if (body.else_) results.push(body.else_);
+      const known = results.filter((r) => !isNull(r));
+      return known.length > 0 && known.every(of);
+    }
+    case "coalesce":
+      return ((body.expressions as Json[]) ?? []).every(of);
+    case "function": {
+      const args = (body.args as Json[]) ?? [];
+      const name = String(body.name).toUpperCase();
+      if (/^(LEN|CHARINDEX|DATEDIFF|DATEPART|DATE_PART|YEAR|MONTH|DAY|COUNT|ISNUMERIC)$/.test(name)) return true;
+      if (/^(ISNULL|NULLIF|ABS)$/.test(name)) return of(args[0]);
+      return name === "IIF" && of(args[1]) && of(args[2]);
+    }
+    default:
+      return /^(count|length|year|month|day|row_number|rank|dense_rank|date_diff)$/.test(kind);
+  }
 }
 
 const isDated = (t: SqlType) => t === "date" || t === "timestamp";
@@ -115,7 +181,7 @@ export function typeOf(v: Json, scope: Scope): SqlType {
               : "unknown";
     }
     case "column":
-      return columnType(nameOf(body.name) ?? "", nameOf(body.table), scope);
+      return owner(body, scope)?.get(key(nameOf(body.name) ?? "")) ?? "unknown";
     case "cast":
     case "try_cast":
       return dataType(body.to).type;
@@ -175,6 +241,7 @@ export function typeOf(v: Json, scope: Scope): SqlType {
 export interface Output {
   readonly name: string | null;
   readonly type: SqlType;
+  readonly whole?: boolean;
 }
 
 /** The columns a query returns, or null when a * covers a source whose columns are not known. */
@@ -198,11 +265,14 @@ export function outputOf(query: Json, parent: Scope | null, lookup?: TableLookup
       for (const s of scope.sources) {
         if (only !== null && key(s.alias) !== key(only)) continue;
         if (!s.columns) return null;
-        for (const [name, type] of s.columns) out.push({ name, type });
+        const whole = wholeOf.get(s.columns);
+        for (const [name, type] of s.columns) out.push({ name, type, whole: whole?.has(name) ?? false });
       }
-    } else if (x?.kind === "alias") out.push({ name: nameOf(x.body.alias), type: typeOf(x.body.this, scope) });
-    else if (x?.kind === "column") out.push({ name: nameOf(x.body.name), type: typeOf(e, scope) });
-    else out.push({ name: null, type: typeOf(e, scope) });
+    } else if (x?.kind === "alias")
+      out.push({ name: nameOf(x.body.alias), type: typeOf(x.body.this, scope), whole: isWhole(x.body.this, scope) });
+    else if (x?.kind === "column")
+      out.push({ name: nameOf(x.body.name), type: typeOf(e, scope), whole: isWhole(e, scope) });
+    else out.push({ name: null, type: typeOf(e, scope), whole: isWhole(e, scope) });
   }
   return out;
 }
@@ -220,10 +290,13 @@ function toColumns(cols: Output[] | null, rename: Json): Columns | null {
   if (!cols) return null;
   const names = Array.isArray(rename) ? rename.map(nameOf) : [];
   const map: Columns = new Map();
+  const whole = new Set<string>();
   cols.forEach((c, i) => {
     const name = names[i] ?? c.name;
     if (name) map.set(key(name), c.type);
+    if (name && c.whole) whole.add(key(name));
   });
+  wholeOf.set(map, whole);
   return map;
 }
 
@@ -238,7 +311,11 @@ function sourceOf(v: Json, scope: Scope, lookup: TableLookup): Source | null {
       if (cte !== undefined) return { alias, columns: cte };
     }
     const cols = lookup(name);
-    return { alias, columns: cols && new Map(cols.map((c) => [key(c.name), fromColumnType(c.type)])) };
+    if (!cols) return { alias, columns: null };
+    const columns: Columns = new Map(cols.map((c) => [key(c.name), fromColumnType(c.type)]));
+    wholeOf.set(columns, new Set(cols.filter((c) => c.type === "bigint").map((c) => key(c.name))));
+    tableOf.set(columns, { table: name.replace(/^#+/, ""), names: new Map(cols.map((c) => [key(c.name), c.name])) });
+    return { alias, columns };
   }
   if (n.kind === "subquery") {
     const alias = nameOf(n.body.alias) ?? "";

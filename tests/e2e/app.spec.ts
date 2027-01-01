@@ -236,7 +236,7 @@ test("saving over a loaded file asks first, and remembered files reopen", async 
     await out.write(text);
     await out.close();
   }, CLAIMS.text);
-  await page.getByRole("button", { name: "Add CSV" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   await expect(table(page, "claims").locator(".count")).toHaveText("5");
   await run(page, "SELECT TOP 1 * FROM claims ORDER BY ClaimId;");
   await page.getByRole("button", { name: "Save CSV", exact: true }).click();

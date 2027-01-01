@@ -3,22 +3,13 @@
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { TableInfo } from "../engine/QueryEngine.ts";
 import { sameTable } from "../engine/QueryEngine.ts";
+import { KEYWORDS, written } from "../sql/names.ts";
 import { splitBatches } from "../sql/splitBatches.ts";
 
-const KEYWORDS =
-  "SELECT TOP DISTINCT FROM WHERE GROUP BY HAVING ORDER ASC DESC INTO AS ON AND OR NOT IN IS NULL LIKE BETWEEN EXISTS CASE WHEN THEN ELSE END INNER LEFT RIGHT FULL OUTER JOIN CROSS APPLY UNION ALL EXCEPT INTERSECT WITH OVER PARTITION OFFSET FETCH NEXT ROWS ONLY DROP TABLE IF GO".split(
-    " ",
-  );
 const FUNCTIONS =
   "COUNT SUM AVG MIN MAX STRING_AGG ISNULL COALESCE NULLIF IIF CAST CONVERT TRY_CAST TRY_CONVERT LEN LEFT RIGHT SUBSTRING CHARINDEX REPLACE STUFF UPPER LOWER LTRIM RTRIM TRIM CONCAT CONCAT_WS FORMAT GETDATE DATEADD DATEDIFF DATEPART DATENAME EOMONTH YEAR MONTH DAY ROUND ABS CEILING FLOOR ROW_NUMBER RANK DENSE_RANK LAG LEAD STRING_SPLIT".split(
     " ",
   );
-
-/** A name as it must be written: in brackets unless it is a plain word. */
-export const written = (name: string): string =>
-  /^#?[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !KEYWORDS.includes(name.toUpperCase())
-    ? name
-    : `[${name.replace(/]/g, "]]")}]`;
 
 const NAME = String.raw`(?:\[(?:[^\]]|\]\])+\]|#*[A-Za-z_][\w]*)`;
 const unbracket = (n: string) => (n.startsWith("[") ? n.slice(1, -1).replace(/]]/g, "]") : n);

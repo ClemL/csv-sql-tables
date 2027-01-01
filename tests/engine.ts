@@ -4,7 +4,14 @@ import { dirname, join } from "node:path";
 import * as polyglotSdk from "@polyglot-sql/sdk";
 import type { Db } from "../src/engine/importCsv.ts";
 import type { ColumnType } from "../src/engine/QueryEngine.ts";
-import { columnTypeOf, quoteId } from "../src/engine/QueryEngine.ts";
+import {
+  columnTypeOf,
+  engineName,
+  quoteId,
+  sameTable,
+  type QueryEngine,
+  type TableInfo,
+} from "../src/engine/QueryEngine.ts";
 import { STARTUP_SQL } from "../src/engine/startup.ts";
 import type { Polyglot } from "../src/sql/polyglot.ts";
 import { translate, type Translated } from "../src/sql/translate.ts";
@@ -92,4 +99,49 @@ export async function testSession() {
       return out.map((r) => names.map((n) => r[n] as string | null));
     },
   };
+}
+
+/** The app's engine interface over the same Node build, for whole scripts. Keeps every statement it was asked to run. */
+export async function testEngine() {
+  const db = await openDb();
+  let tables: TableInfo[] = [];
+  const log: string[] = [];
+  const describe = async (what: string) =>
+    (await db.rows(`DESCRIBE ${what}`)).map((c) => ({
+      name: String(c.column_name),
+      type: columnTypeOf(String(c.column_type)),
+    }));
+  const put = async (name: string, duckSql: string, origin: TableInfo["origin"]) => {
+    const id = quoteId(engineName(name));
+    await db.rows(`CREATE OR REPLACE TABLE ${id} AS ${duckSql}`);
+    const [n] = await db.rows(`SELECT CAST(count(*) AS VARCHAR) AS n FROM ${id}`);
+    const made = { name, origin, rowCount: Number(n!.n), columns: await describe(id), saved: false };
+    tables = [...tables.filter((t) => !sameTable(t.name, name)), made];
+    return made;
+  };
+  const engine = {
+    listTables: async () => tables,
+    createTable: (name: string, sql: string) => {
+      log.push(sql);
+      return put(name, sql, "derived");
+    },
+    run: async (sql: string) => {
+      log.push(sql);
+      const columns = await describe(sql);
+      const names = columns.map((_, i) => `c${i}`);
+      const list = names.map((n) => `CAST(${n} AS VARCHAR) AS ${n}`).join(", ");
+      const rows = await db.rows(`SELECT ${list} FROM (${sql}) AS q(${names.join(", ")})`);
+      return {
+        columns,
+        rows: rows.map((r) => names.map((n) => r[n] as string | null)),
+        truncated: false,
+        elapsedMs: 1,
+      };
+    },
+    dropTable: async (name: string) => {
+      await db.rows(`DROP TABLE ${quoteId(engineName(name))}`);
+      tables = tables.filter((t) => !sameTable(t.name, name));
+    },
+  } as unknown as QueryEngine;
+  return { engine, log, load: (name: string, duckSql: string) => put(name, duckSql, "file") };
 }

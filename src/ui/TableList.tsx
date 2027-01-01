@@ -7,12 +7,13 @@ import {
   dropTable,
   forgetLast,
   loadSample,
+  profileTable,
   reopenLast,
   run,
   saveTable,
   useApp,
 } from "../state/store.ts";
-import { written } from "./completion.ts";
+import { written } from "../sql/names.ts";
 import { insertText } from "./Editor.tsx";
 import { Icon } from "./icons.tsx";
 import { MenuButton } from "./Menu.tsx";
@@ -30,6 +31,7 @@ export function TableList() {
   const tables = useApp((s) => s.tables);
   const loading = useApp((s) => s.loading);
   const lastFiles = useApp((s) => s.lastFiles);
+  const lastNames = [...new Set(lastFiles.map((x) => x.fileName))];
   const [filter, setFilter] = useState("");
   const f = filter.trim().toLowerCase();
   const matches = (t: TableInfo) =>
@@ -40,8 +42,8 @@ export function TableList() {
     <nav className="tables" aria-label="Tables">
       <header>
         <h2>Tables</h2>
-        <button title="Add CSV files (Ctrl+O)" aria-keyshortcuts="Control+O" onClick={() => void addFiles()}>
-          <Icon name="plus" /> Add CSV
+        <button title="Add CSV or Excel files (Ctrl+O)" aria-keyshortcuts="Control+O" onClick={() => void addFiles()}>
+          <Icon name="plus" /> Add files
         </button>
       </header>
       {tables.length > 4 && (
@@ -58,10 +60,9 @@ export function TableList() {
         {lastFiles.length > 0 && (
           <section className="last" aria-label="Last files">
             <p>
-              {lastFiles.length === 1
-                ? lastFiles[0]!.fileName
-                : `${lastFiles.length} files were open: ${lastFiles.map((x) => x.fileName).join(", ")}`}
-              {lastFiles.length === 1 && " was open last time."}
+              {lastNames.length === 1
+                ? `${lastNames[0]} was open last time.`
+                : `${lastNames.length} files were open: ${lastNames.join(", ")}`}
             </p>
             <button className="primary" onClick={() => void reopenLast()}>
               Reopen last files
@@ -73,7 +74,7 @@ export function TableList() {
         )}
         {tables.length === 0 && loading.length === 0 && lastFiles.length === 0 && (
           <section className="empty">
-            <p>Each CSV you add becomes a table here.</p>
+            <p>Each CSV file or Excel sheet you add becomes a table here.</p>
             <button className="link" onClick={() => void loadSample()}>
               Try it with sample data
             </button>
@@ -154,6 +155,7 @@ function Table({ t, forceOpen }: { t: TableInfo; forceOpen: boolean }) {
           title={`Actions for ${t.name}`}
           items={() => [
             { label: "Show the first 1,000 rows", run: () => preview(t) },
+            { label: "Profile columns", run: () => profileTable(t) },
             { label: "Insert name in the query", run: () => insertText(written(t.name)) },
             {
               label: "Copy column names",

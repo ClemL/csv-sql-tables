@@ -25,15 +25,21 @@ export function HelpDialog() {
             digits, keeps it text, so NDC, MRN and ZIP values survive.
           </li>
           <li>
-            Empty cells are NULL, and so are quoted empty ones (<code>""</code>).
+            Empty cells are NULL, and so are quoted empty ones (<code>""</code>), so <code>= ''</code> does not find
+            them.
           </li>
           <li>
             Dates are written back as yyyy-MM-dd, and decimals with four places. Set a column to text to keep it exactly
             as it was.
           </li>
+          <li>
+            Each visible Excel sheet with data becomes a table. Zeros that a format such as 00000000000 shows are kept;
+            zeros Excel already removed are gone. Formulas give their last saved result.
+          </li>
           <li>Dates with two-digit years stay text, because the century would be a guess.</li>
         </ul>
         <h3>Where this differs from SQL Server</h3>
+        <p>When one of the main differences affects a query, Messages says so after it runs.</p>
         <ul>
           <li>
             <strong>Trailing spaces count.</strong> <code>'BOB' = 'BOB '</code> is false. Use Trim text in a file’s
@@ -50,7 +56,11 @@ export function HelpDialog() {
           <li>AVG of whole numbers keeps its decimals.</li>
           <li>DATEPART(week) and DATEDIFF(week) count weeks from Monday.</li>
           <li>CONVERT to text supports styles 23, 101, 112, 120 and 121; FORMAT supports date patterns only.</li>
-          <li>UPDATE, DELETE, INSERT, variables, procedures, PIVOT, TOP … PERCENT and WITH TIES are not supported.</li>
+          <li>
+            <code>DECLARE</code> and <code>SET</code> work for single values, until the next GO. SELECT @n = … and table
+            variables do not.
+          </li>
+          <li>UPDATE, DELETE, INSERT, procedures, PIVOT, TOP … PERCENT and WITH TIES are not supported.</li>
         </ul>
         <h3>Privacy</h3>
         <ul>

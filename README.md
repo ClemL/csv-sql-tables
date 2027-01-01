@@ -1,6 +1,6 @@
 # SelectInto
 
-Query CSV files with T-SQL in the browser. Drop files in, each becomes a table, write SQL Server queries over them, and
+Query CSV and Excel files with T-SQL in the browser. Drop files in, each becomes a table, write SQL Server queries over them, and
 save the results as new tables or CSV files.
 
 **Open it:** https://csv-sql-tables.vercel.app
@@ -15,13 +15,21 @@ New here? Read [Getting started](docs/getting-started.md).
 ## What it does
 
 - **Files:** CSV, TSV, TXT and DAT; comma, tab, pipe or semicolon; UTF-8, UTF-16 or Windows-1252. Drop as many as you like.
+- **Excel:** `.xlsx` and `.xlsm`. Each visible sheet with data becomes a table, starting at the row you choose when titles
+  stand above the column names. A cell formatted `00000000000` or `000-00-0000` keeps the zeros Excel shows; a zero Excel
+  already removed is gone. Hidden rows load, hidden sheets do not, and formulas give their last saved result. `.xls`,
+  `.xlsb` and files with a password are refused with the reason.
 - **Identifiers survive.** A column becomes a number or date only when every value qualifies. One leading zero, or more
   than 15 digits, keeps it text, so NDC, MRN and ZIP values are never changed.
 - **No silent loss.** Rows with the wrong number of columns are counted and listed by line, and nothing loads until you
   decide.
 - **T-SQL:** `SELECT … INTO #name`, `TOP`, `ISNULL`, `CONVERT`, `DATEADD`, `[brackets]`, `dbo.`, `+` on text, CTEs, window
-  functions, `CROSS APPLY`, `STRING_SPLIT` and more, translated for [DuckDB](https://duckdb.org). Text comparisons
+  functions, `CROSS APPLY`, `STRING_SPLIT`, `DECLARE` and `SET` and more, translated for [DuckDB](https://duckdb.org). Text comparisons
   ignore case, as in SQL Server's default collation. Show translated SQL displays what ran.
+- **Warnings:** when a query works but SQL Server would give another result, the Messages tab says so and why. It looks at
+  the query and its data, so a query that divides by zero only warns if that happened.
+- **Profile columns** (a table's menu) shows each column's filled and blank rows, distinct values, lowest and highest value
+  and the three most common ones. It is a T-SQL query, so its result can be saved and it runs on SQL Server too.
 - **Results:** sort, select, copy (tab-separated, Markdown or an `IN (…)` list), save as a table or CSV. The grid shows
   10,000 rows; exports always hold all of them.
 - **Workspace:** query tabs, queries you save by name (**Examples** menu), history and options are kept on the device. File contents are not.
@@ -48,18 +56,21 @@ Phones get the same app with the tables in a drawer:
 
 ## Differences from SQL Server
 
-These are not errors, so check them when results must match a server. Help in the app lists them too.
+These are not errors, so check them when results must match a server. Help in the app lists them too. A query that one of
+the first seven applies to gets a warning under Messages.
 
 - **Trailing spaces count:** `'BOB' = 'BOB '` is false. Use Trim text in a file's import options.
+- Empty and quoted empty (`""`) cells are both NULL, so `= ''` does not find them.
 - `EXCEPT` and `INTERSECT` compare text exactly, including case. `=`, `LIKE`, joins, `GROUP BY`, `DISTINCT` and `UNION` ignore case.
 - Text joined to a number with `+` gives text: `'5' + 3` is `53`, not `8`.
 - Dividing by zero gives NULL instead of an error.
 - `AVG` of whole numbers keeps its decimals.
 - `DATEPART(week)` and `DATEDIFF(week)` count weeks from Monday.
+- A variable is a value worked out once, where it is assigned. `SELECT @n = …`, table variables and `@@ROWCOUNT` are refused.
+  Harmless options such as `SET NOCOUNT ON` are ignored.
 - `CONVERT` to text supports styles 23, 101, 112, 120 and 121; `FORMAT` supports date patterns only.
-- Empty and quoted empty (`""`) cells are both NULL.
-- `UPDATE`, `DELETE`, `INSERT`, variables, procedures, `PIVOT`, `TOP … PERCENT` and `WITH TIES` are refused with a reason.
-- Exports write dates as `yyyy-MM-dd` and decimals with four places. Set a column to text to keep it exactly as it was.
+- `UPDATE`, `DELETE`, `INSERT`, procedures, `PIVOT`, `TOP … PERCENT` and `WITH TIES` are refused with a reason.
+- Exports write dates as `yyyy-MM-dd` and decimals with four places, or as they are for longer ones from Excel. Set a column to text to keep it exactly as it was.
 
 ## Development
 
@@ -82,7 +93,7 @@ How it fits together:
 
 ```
 src/sql/        T-SQL → DuckDB SQL: guard, parse, rewrite before and after @polyglot-sql/sdk. Pure.
-src/engine/     QueryEngine interface, the DuckDB-Wasm implementation, CSV scan, import and type inference
+src/engine/     QueryEngine interface, the DuckDB-Wasm implementation, CSV scan, Excel reader, import and type inference
 src/state/      the app's state and actions, running scripts, copy formats, display settings
 src/workspace/  what is remembered (IndexedDB) and file dialogs
 src/ui/         React components

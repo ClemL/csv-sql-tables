@@ -4,3 +4,7 @@
 2026-12-26T12:32:00Z - Save queries by name and open them from the Examples menu
 2026-12-26T14:51:00Z - More actions menu, this changelog, a Larger button on dialogs, and Install as an app in Display settings
 2026-12-26T14:52:00Z - Header, density, text size and button size in the command palette
+2027-01-01T10:12:00Z - Warnings under Messages when SQL Server would give another result
+2027-01-01T10:13:00Z - Variables: DECLARE and SET
+2027-01-01T10:14:00Z - Profile columns, in the menu of each table
+2027-01-01T10:15:00Z - Excel files: each sheet becomes a table
